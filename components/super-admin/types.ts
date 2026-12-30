@@ -10,10 +10,11 @@ export interface ManagedUser {
   id: string;
   displayName: string;
   email: string;
+  phone: string | null;
   isActive: boolean;
   chatEnabled: boolean;
   fileManagerEnabled: boolean;
   createdAt: string;
 }
 
-export type UserUpdate = Partial<Pick<ManagedUser, 'displayName' | 'email' | 'isActive' | 'chatEnabled' | 'fileManagerEnabled'>>;
+export type UserUpdate = Partial<Pick<ManagedUser, 'displayName' | 'email' | 'phone' | 'isActive' | 'chatEnabled' | 'fileManagerEnabled'>>;

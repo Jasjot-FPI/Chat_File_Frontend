@@ -20,6 +20,7 @@ function navigationFor(user: AppUser): NavItem[] {
     return [
       { href: pageRoutes.superAdmin, label: 'Overview', icon: LayoutDashboard },
       { href: pageRoutes.users, label: 'Users', icon: Users },
+      { href: pageRoutes.chat, label: 'Chat', icon: MessageSquare },
       { href: pageRoutes.files, label: 'File Manager', icon: FolderOpen },
     ];
   }
@@ -31,7 +32,7 @@ function navigationFor(user: AppUser): NavItem[] {
 
 /**
  * Signed-in layout. Pages are shown only to the given role (any role when omitted) and,
- * when set, to users with the module. The Super Admin always has the File Manager.
+ * when set, to users with the module. The Super Admin always has every module.
  * proxy.ts already redirects by role; this repeats it with the verified user and follows changes while
  * the page is open. Neither protects data: the API enforces the same rules on every request.
  */

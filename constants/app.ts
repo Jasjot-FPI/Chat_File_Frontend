@@ -9,11 +9,15 @@ export const userRoles = { superAdmin: 'SUPER_ADMIN', user: 'USER' } as const;
 export const pageRoutes = {
   home: '/',
   login: '/login',
+  forgotPassword: '/forgot-password',
   chat: '/chat',
   files: '/files',
   superAdmin: '/super-admin',
   users: '/super-admin/users',
 } as const;
+
+/** Pages that open without signing in. Every other page is protected by proxy.ts. */
+export const publicPages: readonly string[] = [pageRoutes.login, pageRoutes.forgotPassword];
 
 export const homeByRole = {
   [userRoles.superAdmin]: pageRoutes.superAdmin,
@@ -70,7 +74,7 @@ export const limits = {
   fileSearchLength: 100,
   userNameMinLength: 2,
   userNameMaxLength: 100,
-  passwordMinLength: 12,
+  passwordMinLength: 5,
   previewRows: 500,
   previewColumns: 50,
   visibleToasts: 4,

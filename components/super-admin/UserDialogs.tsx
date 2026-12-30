@@ -10,6 +10,7 @@ import { Button, Field, Modal, Toggle } from '../ui';
 import type { ManagedUser, UserUpdate } from './types';
 
 const passwordHint = `At least ${limits.passwordMinLength} characters. Share it with the user privately.`;
+const phoneHint = 'Needed to reset a forgotten password with an OTP.';
 
 function DialogActions({ busy, label, onClose }: { busy: boolean; label: string; onClose: () => void }) {
   return (
@@ -23,7 +24,7 @@ function DialogActions({ busy, label, onClose }: { busy: boolean; label: string;
 export function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
   const { request } = useAuth();
   const notify = useToast();
-  const [form, setForm] = useState({ displayName: '', email: '', password: '', chatEnabled: false, fileManagerEnabled: false });
+  const [form, setForm] = useState({ displayName: '', email: '', phone: '', password: '', chatEnabled: false, fileManagerEnabled: false });
   const [busy, setBusy] = useState(false);
 
   async function submit(event: FormEvent) {
@@ -45,6 +46,7 @@ export function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; 
       <form className="space-y-4" onSubmit={submit}>
         <Field autoComplete="off" label="Name" maxLength={limits.userNameMaxLength} minLength={limits.userNameMinLength} onChange={(displayName) => setForm({ ...form, displayName })} required value={form.displayName} />
         <Field autoComplete="off" label="Email" onChange={(email) => setForm({ ...form, email })} required type="email" value={form.email} />
+        <Field autoComplete="off" hint={phoneHint} label="Mobile number (optional)" onChange={(phone) => setForm({ ...form, phone })} type="tel" value={form.phone} />
         <Field autoComplete="new-password" hint={passwordHint} label="Initial password" minLength={limits.passwordMinLength} onChange={(password) => setForm({ ...form, password })} required type="password" value={form.password} />
         <div className="space-y-3 rounded-lg bg-slate-50 p-4 text-sm font-medium text-slate-700">
           <div className="flex items-center justify-between">Chat access<Toggle checked={form.chatEnabled} label="Chat access" onChange={(chatEnabled) => setForm({ ...form, chatEnabled })} /></div>
@@ -59,11 +61,13 @@ export function CreateUserDialog({ onClose, onCreated }: { onClose: () => void; 
 export function EditUserDialog({ user, busy, onSave, onClose }: { user: ManagedUser; busy: boolean; onSave: (change: UserUpdate) => void; onClose: () => void }) {
   const [displayName, setDisplayName] = useState(user.displayName);
   const [email, setEmail] = useState(user.email);
+  const [phone, setPhone] = useState(user.phone ?? '');
   return (
     <Modal onClose={onClose} title="Edit user">
-      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); onSave({ displayName, email }); }}>
+      <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); onSave({ displayName, email, phone }); }}>
         <Field label="Name" maxLength={limits.userNameMaxLength} minLength={limits.userNameMinLength} onChange={setDisplayName} required value={displayName} />
         <Field label="Email" onChange={setEmail} required type="email" value={email} />
+        <Field hint={phoneHint} label="Mobile number (optional)" onChange={setPhone} type="tel" value={phone} />
         <DialogActions busy={busy} label="Save changes" onClose={onClose} />
       </form>
     </Modal>
