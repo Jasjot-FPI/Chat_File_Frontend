@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { AxiosRequestConfig } from 'axios';
 import { io, type Socket } from 'socket.io-client';
 import { apiRoutes } from '../constants/api-routes';
-import { errorCodes, socketNamespaces } from '../constants/app';
+import { errorCodes, socketEvents, socketNamespaces } from '../constants/app';
 import { ApiError } from '../services/api-error';
 import { apiBaseUrl, createAuthApi, publicApi } from '../services/http';
 import { fetchCurrentUser, getAccessToken, refreshSession, rememberRole, setAccessToken } from '../services/session';
@@ -106,8 +106,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!userId) return;
     const socket = openSocket(socketNamespaces.session);
-    socket.on('session:updated', (event: { user: AppUser }) => applyUser(event.user));
-    socket.on('session:ended', () => installSession(null));
+    socket.on(socketEvents.sessionUpdated, (event: { user: AppUser }) => applyUser(event.user));
+    socket.on(socketEvents.sessionEnded, () => installSession(null));
 
     const onFocus = () => {
       request<{ user: AppUser }>(apiRoutes.auth.me).then((result) => applyUser(result.user)).catch(() => undefined);
