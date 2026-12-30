@@ -3,16 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { MessageSquare } from 'lucide-react';
+import { apiRoutes } from '../../constants/api-routes';
+import { errorCodes, socketNamespaces, timing } from '../../constants/app';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { errorMessage } from '../../services/api';
+import { errorMessage } from '../../services/api-error';
 import { createUuid } from '../../utils/format';
 import { EmptyState } from '../ui';
 import { ConversationList } from './ConversationList';
 import { MessagePane } from './MessagePane';
-import { mergeMessages, type Contact, type Conversation, type Message, type Receipt, type SocketReply } from './types';
-
-const ackTimeoutMs = 10_000;
+import { applyReceipt, mergeConversations, mergeMessages, withMember } from './functions';
+import type { Contact, Conversation, Message, Receipt, SocketReply } from './types';
 
 export function ChatModule() {
   const { user, request, openSocket } = useAuth();
@@ -37,14 +38,9 @@ export function ChatModule() {
   const loadConversations = useCallback(async () => {
     const load = ++latestLoad.current;
     try {
-      const result = await request<{ conversations: Conversation[] }>('/api/chat/conversations');
+      const result = await request<{ conversations: Conversation[] }>(apiRoutes.chat.conversations);
       if (load !== latestLoad.current) return; // A newer reload has started; its answer wins.
-      setConversations((current) => {
-        const known = new Set(result.conversations.map((conversation) => conversation.id));
-        // A chat that was just opened has no messages yet, so the server does not list it.
-        const fresh = current?.filter((conversation) => !conversation.lastMessage && !known.has(conversation.id)) ?? [];
-        return [...fresh, ...result.conversations];
-      });
+      setConversations((current) => mergeConversations(current, result.conversations));
       setLoadError('');
       for (const { id, unreadCount, lastMessage } of result.conversations) {
         if (unreadCount > 0 && lastMessage) socketRef.current?.emit('message:delivered', { conversationId: id, messageId: lastMessage.id });
@@ -56,19 +52,14 @@ export function ChatModule() {
 
   // One socket for the lifetime of the module. Each (re)connect reloads data, which recovers anything missed.
   useEffect(() => {
-    const socket = openSocket('/chat');
+    const socket = openSocket(socketNamespaces.chat);
     socketRef.current = socket;
     const typingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
     const setPeerTyping = (conversationId: string, isTyping: boolean) => {
       clearTimeout(typingTimers.get(conversationId));
-      if (isTyping) typingTimers.set(conversationId, setTimeout(() => setPeerTyping(conversationId, false), 5000));
-      setTyping((current) => {
-        const next = new Set(current);
-        if (isTyping) next.add(conversationId);
-        else next.delete(conversationId);
-        return next;
-      });
+      if (isTyping) typingTimers.set(conversationId, setTimeout(() => setPeerTyping(conversationId, false), timing.peerTypingTimeout));
+      setTyping((current) => withMember(current, conversationId, isTyping));
     };
 
     socket.on('connect', () => {
@@ -78,12 +69,7 @@ export function ChatModule() {
     });
     socket.on('disconnect', () => { setConnected(false); setTyping(new Set()); });
     socket.on('presence:snapshot', (event: { userIds: string[] }) => setOnline(new Set(event.userIds)));
-    socket.on('presence', (event: { userId: string; online: boolean }) => setOnline((current) => {
-      const next = new Set(current);
-      if (event.online) next.add(event.userId);
-      else next.delete(event.userId);
-      return next;
-    }));
+    socket.on('presence', (event: { userId: string; online: boolean }) => setOnline((current) => withMember(current, event.userId, event.online)));
     socket.on('typing', (event: { conversationId: string; isTyping: boolean }) => setPeerTyping(event.conversationId, event.isTyping));
     socket.on('message:new', ({ message }: { message: Message }) => {
       const incoming = message.senderId !== userId;
@@ -97,12 +83,8 @@ export function ChatModule() {
       // Reloading keeps order, unread totals and brand-new conversations correct with one code path.
       void loadConversations();
     });
-    socket.on('conversation:receipt', (receipt: Receipt) => setConversations((current) => current?.map((conversation) => {
-      if (conversation.id !== receipt.conversationId) return conversation;
-      if (receipt.userId !== userId) return { ...conversation, peerDeliveredAt: receipt.lastDeliveredAt, peerReadAt: receipt.lastReadAt };
-      const readAll = receipt.lastReadAt && conversation.lastMessage && receipt.lastReadAt >= conversation.lastMessage.createdAt;
-      return readAll ? { ...conversation, unreadCount: 0 } : conversation;
-    }) ?? null));
+    socket.on('conversation:receipt', (receipt: Receipt) => setConversations((current) => (
+      current?.map((conversation) => applyReceipt(conversation, receipt, userId)) ?? null)));
 
     return () => {
       typingTimers.forEach((timer) => clearTimeout(timer));
@@ -127,7 +109,7 @@ export function ChatModule() {
   useEffect(() => {
     if (!activeId || connections === 0) return;
     let current = true;
-    request<{ messages: Message[]; hasMore: boolean }>(`/api/chat/conversations/${activeId}/messages`)
+    request<{ messages: Message[]; hasMore: boolean }>(apiRoutes.chat.messages(activeId))
       .then((page) => {
         if (!current) return;
         setHistory((previous) => {
@@ -148,9 +130,7 @@ export function ChatModule() {
 
   async function openContact(contact: Contact) {
     try {
-      const { conversation } = await request<{ conversation: Conversation }>('/api/chat/conversations', {
-        method: 'POST', body: JSON.stringify({ userId: contact.id }),
-      });
+      const { conversation } = await request<{ conversation: Conversation }>(apiRoutes.chat.conversations, { method: 'POST', data: { userId: contact.id } });
       setConversations((current) => [conversation, ...(current ?? []).filter((item) => item.id !== conversation.id)]);
       setActiveId(conversation.id);
     } catch (cause) {
@@ -162,7 +142,7 @@ export function ChatModule() {
     if (!activeHistory) return;
     const { conversationId, messages } = activeHistory;
     try {
-      const page = await request<{ messages: Message[]; hasMore: boolean }>(`/api/chat/conversations/${conversationId}/messages?before=${messages[0].id}`);
+      const page = await request<{ messages: Message[]; hasMore: boolean }>(apiRoutes.chat.messages(conversationId, messages[0].id));
       setHistory((current) => (current?.conversationId === conversationId
         ? { conversationId, messages: mergeMessages(current.messages, page.messages), hasMore: page.hasMore }
         : current));
@@ -181,13 +161,13 @@ export function ChatModule() {
     try {
       const socket = socketRef.current;
       if (!socket) throw new Error('Not connected.');
-      const reply = await socket.timeout(ackTimeoutMs).emitWithAck('message:send', { conversationId, body, clientId }) as SocketReply<{ message: Message }>;
+      const reply = await socket.timeout(timing.messageAckTimeout).emitWithAck('message:send', { conversationId, body, clientId }) as SocketReply<{ message: Message }>;
       if (reply.ok) {
         put(reply.message);
         return;
       }
       notify('error', reply.error.message);
-      if (reply.error.code === 'PEER_UNAVAILABLE') void loadConversations();
+      if (reply.error.code === errorCodes.peerUnavailable) void loadConversations();
     } catch {
       notify('error', 'Message not sent. Check your connection and retry.');
     }

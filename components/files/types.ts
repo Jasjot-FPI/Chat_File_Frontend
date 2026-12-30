@@ -19,5 +19,12 @@ export interface StoredFile {
 
 export type Item = { kind: 'folder'; folder: Folder } | { kind: 'file'; file: StoredFile };
 
-export const itemName = (item: Item): string => (item.kind === 'folder' ? item.folder.name : item.file.name);
-export const itemPath = (item: Item): string => (item.kind === 'folder' ? `/api/files/folders/${item.folder.id}` : `/api/files/${item.file.id}`);
+export interface Listing { folders: Folder[]; files: StoredFile[]; breadcrumbs?: { id: string; name: string }[] }
+export interface FolderNode { id: string; name: string; parentFolderId: string | null }
+export interface Destination { id: string | null; name: string; depth: number }
+
+export type Preview =
+  | { kind: 'url'; url: string }
+  | { kind: 'text'; text: string }
+  | { kind: 'html'; html: string }
+  | { kind: 'sheets'; sheets: { name: string; rows: string[][]; truncated: boolean }[] };

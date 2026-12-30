@@ -2,22 +2,12 @@
 
 import { useEffect, useState } from 'react';
 import { Folder as FolderIcon } from 'lucide-react';
+import { apiRoutes } from '../../constants/api-routes';
 import { useAuth } from '../../contexts/AuthContext';
-import { errorMessage } from '../../services/api';
+import { errorMessage } from '../../services/api-error';
 import { Button, Modal, SkeletonRows } from '../ui';
-import { itemName, type Item } from './types';
-
-interface FolderNode { id: string; name: string; parentFolderId: string | null }
-interface Destination { id: string | null; name: string; depth: number }
-
-/** Depth-first list of destinations. A folder being moved is skipped together with its subfolders. */
-function listDestinations(folders: FolderNode[], movingId: string | null): Destination[] {
-  const children = Map.groupBy(folders, (folder) => folder.parentFolderId);
-  const visit = (parentId: string | null, depth: number): Destination[] => (children.get(parentId) ?? [])
-    .filter((folder) => folder.id !== movingId)
-    .flatMap((folder) => [{ id: folder.id, name: folder.name, depth }, ...visit(folder.id, depth + 1)]);
-  return [{ id: null, name: 'All files', depth: 0 }, ...visit(null, 1)];
-}
+import { itemName, listDestinations } from './functions';
+import type { FolderNode, Item } from './types';
 
 export function MoveDialog({ item, busy, onMove, onClose }: {
   item: Item; busy: boolean; onMove: (folderId: string | null) => void; onClose: () => void;
@@ -30,7 +20,7 @@ export function MoveDialog({ item, busy, onMove, onClose }: {
 
   useEffect(() => {
     let active = true;
-    request<{ folders: FolderNode[] }>('/api/files/folders')
+    request<{ folders: FolderNode[] }>(apiRoutes.files.folders)
       .then((result) => { if (active) setFolders(result.folders); })
       .catch((cause) => { if (active) setError(errorMessage(cause, 'Could not load folders.')); });
     return () => { active = false; };

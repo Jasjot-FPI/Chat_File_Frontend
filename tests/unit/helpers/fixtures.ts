@@ -1,7 +1,7 @@
 import type { Conversation, Message } from '../../../components/chat/types';
 import type { Folder, StoredFile } from '../../../components/files/types';
-import type { AppUser } from '../../../contexts/AuthContext';
-import { ApiError } from '../../../services/api';
+import type { AppUser } from '../../../types/auth';
+import { ApiError } from '../../../services/api-error';
 
 export const member: AppUser = {
   id: 'me', email: 'member@example.test', displayName: 'Mia Member', role: 'USER',

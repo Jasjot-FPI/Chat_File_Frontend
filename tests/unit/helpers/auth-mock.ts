@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
-import type { AppUser } from '../../../contexts/AuthContext';
+import type { RequestOptions } from '../../../contexts/AuthContext';
+import type { AppUser } from '../../../types/auth';
 import { member } from './fixtures';
 
 /** Replaces contexts/AuthContext. Tests change `auth.user` and script the functions. */
@@ -22,11 +23,11 @@ export function resetAuth(user: AppUser | null = member) {
   for (const mock of [auth.login, auth.logout, auth.request, auth.requestBlob, auth.openSocket]) mock.mockReset();
 }
 
-type Reply = (init?: RequestInit) => unknown;
+type Reply = (init?: RequestOptions) => unknown;
 
 /** Answers `request` by "METHOD /path". Unknown requests fail the test that made them. */
 export function answer(routes: Record<string, Reply>) {
-  auth.request.mockImplementation(async (path: string, init?: RequestInit) => {
+  auth.request.mockImplementation(async (path: string, init?: RequestOptions) => {
     const key = `${init?.method ?? 'GET'} ${path}`;
     const reply = routes[key];
     if (!reply) throw new Error(`Unexpected request: ${key}`);
@@ -37,4 +38,4 @@ export function answer(routes: Record<string, Reply>) {
 export const callsTo = (method: string, path: string) =>
   auth.request.mock.calls.filter(([url, init]) => url === path && (init?.method ?? 'GET') === method);
 
-export const bodyOf = (method: string, path: string) => JSON.parse(callsTo(method, path).at(-1)![1].body);
+export const bodyOf = (method: string, path: string) => callsTo(method, path).at(-1)![1].data;

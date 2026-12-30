@@ -1,7 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import type { AppUser } from '../../../contexts/AuthContext';
+import type { AppUser } from '../../../types/auth';
 import { auth, resetAuth } from './auth-mock';
 import { FakeSocket } from './fake-socket';
 import { member, superAdmin } from './fixtures';

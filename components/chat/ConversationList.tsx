@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { MessageSquarePlus, Search, X } from 'lucide-react';
+import { apiRoutes } from '../../constants/api-routes';
+import { timing } from '../../constants/app';
 import { useAuth } from '../../contexts/AuthContext';
-import { formatDate, formatTime, isSameDay } from '../../utils/format';
 import { Avatar, Button, EmptyState, IconButton, inputClass, SkeletonRows } from '../ui';
+import { formatMessageDate, lastMessageText } from './functions';
 import type { Contact, Conversation } from './types';
 
 export function ConversationList({ conversations, error, activeId, userId, online, typing, onSelect, onOpenContact, onRetry }: {
@@ -28,10 +30,10 @@ export function ConversationList({ conversations, error, activeId, userId, onlin
     if (!showContacts) return;
     let active = true;
     const timer = setTimeout(() => {
-      request<{ contacts: Contact[] }>(`/api/chat/contacts?search=${encodeURIComponent(search.trim())}`)
+      request<{ contacts: Contact[] }>(apiRoutes.chat.contacts(search.trim()))
         .then((result) => { if (active) setContacts(result.contacts); })
         .catch(() => { if (active) setContacts([]); });
-    }, 200);
+    }, timing.contactSearchDelay);
     return () => { active = false; clearTimeout(timer); };
   }, [request, search, showContacts]);
 
@@ -83,11 +85,11 @@ export function ConversationList({ conversations, error, activeId, userId, onlin
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2">
                       <span className="min-w-0 flex-1 truncate text-sm font-medium">{peer.displayName}</span>
-                      {lastMessage && <span className="text-xs text-slate-500">{isSameDay(lastMessage.createdAt, new Date().toISOString()) ? formatTime(lastMessage.createdAt) : formatDate(lastMessage.createdAt)}</span>}
+                      {lastMessage && <span className="text-xs text-slate-500">{formatMessageDate(lastMessage.createdAt)}</span>}
                     </span>
                     <span className="mt-0.5 flex items-center gap-2">
                       <span className={`min-w-0 flex-1 truncate text-xs ${typing.has(id) ? 'text-emerald-600' : unreadCount ? 'font-medium text-slate-900' : 'text-slate-500'}`}>
-                        {typing.has(id) ? 'typing…' : lastMessage ? `${lastMessage.senderId === userId ? 'You: ' : ''}${lastMessage.body}` : 'No messages yet'}
+                        {typing.has(id) ? 'typing…' : lastMessageText(lastMessage, userId)}
                       </span>
                       {unreadCount > 0 && <span aria-label={`${unreadCount} unread`} className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-xs font-semibold text-white tabular-nums">{unreadCount > 99 ? '99+' : unreadCount}</span>}
                     </span>
