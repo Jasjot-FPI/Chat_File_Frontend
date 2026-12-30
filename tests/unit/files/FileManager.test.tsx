@@ -214,13 +214,13 @@ describe('upload', () => {
     await show();
     upload(first, second);
     await toast('success', '2 files uploaded.');
-    expect(callsTo('POST', path).map(([, init]) => (init.body.get('file') as File).name)).toEqual(['a.txt', 'b.txt']);
+    expect(callsTo('POST', path).map(([, init]) => (init.data.get('file') as File).name)).toEqual(['a.txt', 'b.txt']);
     await waitFor(() => expect(callsTo('GET', root)).toHaveLength(2));
   });
 
   test('conflict: a rejected file is named and the others are still uploaded', async () => {
     routes[`POST ${path}`] = (init) => {
-      if (((init!.body as FormData).get('file') as File).name === 'a.txt') throw conflict('Already exists.');
+      if (((init!.data as FormData).get('file') as File).name === 'a.txt') throw conflict('Already exists.');
       return {};
     };
     await show();

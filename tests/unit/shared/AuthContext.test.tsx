@@ -1,26 +1,17 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { io } from 'socket.io-client';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
-import { AuthProvider, useAuth, type AppUser } from '../../../contexts/AuthContext';
+import { AuthProvider, useAuth } from '../../../contexts/AuthContext';
+import type { AppUser } from '../../../types/auth';
 import { FakeSocket } from '../helpers/fake-socket';
 import { deferred, member } from '../helpers/fixtures';
+import { failure, http, ok, type Reply } from '../helpers/http-mock';
 
 vi.mock('socket.io-client', () => ({ io: vi.fn() }));
 
-type Route = (init: RequestInit) => Response | Promise<Response>;
-let routes: Record<string, Route>;
 let sockets: FakeSocket[];
-const fetchMock = vi.fn(async (path: string, init: RequestInit) => {
-  const key = `${init.method ?? 'GET'} ${path}`;
-  if (!routes[key]) throw new Error(`Unexpected request: ${key}`);
-  return routes[key](init);
-});
-
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
-const failure = (status: number, code: string) => json({ error: { code, message: code } }, status);
-const session = (accessToken: string, user: AppUser = member) => json({ accessToken, user });
-const tokenOf = (init: RequestInit) => (init.headers as Headers).get('authorization');
-const count = (key: string) => fetchMock.mock.calls.filter(([path, init]) => `${init.method ?? 'GET'} ${path}` === key).length;
+const session = (accessToken: string, user: AppUser = member) => ok({ accessToken, user });
+const roleCookie = () => /session_role=(\w*)/.exec(document.cookie)?.[1];
 
 const refresh = 'POST /api/auth/refresh';
 const me = 'GET /api/auth/me';
@@ -28,8 +19,8 @@ const data = 'GET /api/data';
 
 beforeEach(() => {
   sockets = [];
-  routes = { [refresh]: () => session('first') };
-  vi.stubGlobal('fetch', fetchMock);
+  document.cookie = 'session_role=; Max-Age=0';
+  http.routes = { [refresh]: () => session('first') };
   vi.mocked(io).mockImplementation((() => {
     const socket = new FakeSocket();
     sockets.push(socket);
@@ -45,7 +36,7 @@ async function start() {
 
 /** The API accepts only this token on /api/data. */
 const accept = (token: string) => {
-  routes[data] = (init) => (tokenOf(init) === `Bearer ${token}` ? json({ ok: true }) : failure(401, 'UNAUTHENTICATED'));
+  http.routes[data] = (config) => (config.headers.get('Authorization') === `Bearer ${token}` ? ok({ ok: true }) : failure(401, 'UNAUTHENTICATED'));
 };
 
 describe('session', () => {
@@ -55,15 +46,15 @@ describe('session', () => {
   });
 
   test('stays signed out when it cannot be restored', async () => {
-    routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
+    http.routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
     const { result } = await start();
     expect(result.current.user).toBeNull();
     expect(sockets).toHaveLength(0);
   });
 
   test('login returns the user and uses the new token', async () => {
-    routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
-    routes['POST /api/auth/login'] = () => session('login');
+    http.routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
+    http.routes['POST /api/auth/login'] = () => session('login');
     accept('login');
     const { result } = await start();
     await act(async () => { await expect(result.current.login('a@b.test', 'secret')).resolves.toEqual(member); });
@@ -72,15 +63,15 @@ describe('session', () => {
   });
 
   test('a failed login changes nothing', async () => {
-    routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
-    routes['POST /api/auth/login'] = () => failure(401, 'INVALID_CREDENTIALS');
+    http.routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
+    http.routes['POST /api/auth/login'] = () => failure(401, 'INVALID_CREDENTIALS');
     const { result } = await start();
     await expect(result.current.login('a@b.test', 'wrong')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
     expect(result.current.user).toBeNull();
   });
 
   test('logout clears the user and closes the session socket', async () => {
-    routes['POST /api/auth/logout'] = () => new Response(null, { status: 204 });
+    http.routes['POST /api/auth/logout'] = () => ({ status: 204 });
     const { result } = await start();
     await act(() => result.current.logout());
     expect(result.current.user).toBeNull();
@@ -88,18 +79,43 @@ describe('session', () => {
   });
 
   test('a failed logout keeps the user signed in', async () => {
-    routes['POST /api/auth/logout'] = () => failure(500, 'INTERNAL');
+    http.routes['POST /api/auth/logout'] = () => failure(500, 'INTERNAL');
     const { result } = await start();
     await expect(result.current.logout()).rejects.toMatchObject({ status: 500 });
     expect(result.current.user).toEqual(member);
   });
 });
 
+describe('the role cookie for proxy.ts', () => {
+  test('follows the session and never contains the token', async () => {
+    http.routes['POST /api/auth/logout'] = () => ({ status: 204 });
+    const { result } = await start();
+    expect(roleCookie()).toBe('USER');
+    expect(document.cookie).not.toContain('first');
+    await act(() => result.current.logout());
+    expect(roleCookie()).toBeUndefined();
+  });
+
+  test('conflict: is removed when the session has expired', async () => {
+    document.cookie = 'session_role=USER';
+    http.routes[refresh] = () => failure(401, 'INVALID_REFRESH_TOKEN');
+    await start();
+    expect(roleCookie()).toBeUndefined();
+  });
+
+  test('is kept while the server is unavailable', async () => {
+    document.cookie = 'session_role=USER';
+    http.routes[refresh] = () => failure(503, 'UNAVAILABLE');
+    await start();
+    expect(roleCookie()).toBe('USER');
+  });
+});
+
 describe('requests', () => {
   test('return JSON, nothing for 204, and blobs', async () => {
     accept('first');
-    routes['DELETE /api/data'] = () => new Response(null, { status: 204 });
-    routes['GET /api/blob'] = () => new Response('content');
+    http.routes['DELETE /api/data'] = () => ({ status: 204 });
+    http.routes['GET /api/blob'] = () => ({ status: 200, data: new Blob(['content']) });
     const { result } = await start();
     await expect(result.current.request('/api/data')).resolves.toEqual({ ok: true });
     await expect(result.current.request('/api/data', { method: 'DELETE' })).resolves.toBeUndefined();
@@ -109,24 +125,24 @@ describe('requests', () => {
   test('refresh an expired token and try again', async () => {
     const { result } = await start();
     accept('second');
-    routes[refresh] = () => session('second');
+    http.routes[refresh] = () => session('second');
     await act(async () => { await expect(result.current.request('/api/data')).resolves.toEqual({ ok: true }); });
-    expect(count(data)).toBe(2);
+    expect(http.count(data)).toBe(2);
   });
 
   test('conflict: simultaneous expired requests share one refresh, because refresh tokens are single use', async () => {
     const { result } = await start();
-    fetchMock.mockClear();
+    http.send.mockClear();
     accept('second');
-    const pending = deferred<Response>();
-    routes[refresh] = () => pending.promise;
+    const pending = deferred<Reply>();
+    http.routes[refresh] = () => pending.promise;
     await act(async () => {
       const both = Promise.all([result.current.request('/api/data'), result.current.request('/api/data')]);
-      await waitFor(() => expect(count(refresh)).toBe(1));
+      await waitFor(() => expect(http.count(refresh)).toBe(1));
       pending.resolve(session('second'));
       await expect(both).resolves.toEqual([{ ok: true }, { ok: true }]);
     });
-    expect(count(refresh)).toBe(1);
+    expect(http.count(refresh)).toBe(1);
   });
 
   test('conflict: tabs take turns refreshing through a browser lock', async () => {
@@ -139,7 +155,7 @@ describe('requests', () => {
   test('conflict: when another session already used the refresh token the user is signed out', async () => {
     const { result } = await start();
     accept('never');
-    routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
+    http.routes[refresh] = () => failure(401, 'UNAUTHENTICATED');
     await act(async () => { await expect(result.current.request('/api/data')).rejects.toMatchObject({ status: 401 }); });
     expect(result.current.user).toBeNull();
   });
@@ -147,23 +163,23 @@ describe('requests', () => {
   test('a refresh that fails for another reason keeps the user signed in', async () => {
     const { result } = await start();
     accept('never');
-    routes[refresh] = () => failure(503, 'UNAVAILABLE');
+    http.routes[refresh] = () => failure(503, 'UNAVAILABLE');
     await act(async () => { await expect(result.current.request('/api/data')).rejects.toMatchObject({ status: 503 }); });
     expect(result.current.user).toEqual(member);
   });
 
   test('conflict: a 409 is passed on without a refresh or a retry', async () => {
     const { result } = await start();
-    fetchMock.mockClear();
-    routes[data] = () => failure(409, 'CONFLICT');
+    http.send.mockClear();
+    http.routes[data] = () => failure(409, 'CONFLICT');
     await expect(result.current.request('/api/data')).rejects.toMatchObject({ status: 409, code: 'CONFLICT' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(http.send).toHaveBeenCalledTimes(1);
   });
 
   test('conflict: a module disabled meanwhile updates the user', async () => {
     const { result } = await start();
-    routes[data] = () => failure(403, 'MODULE_DISABLED');
-    routes[me] = () => json({ user: { ...member, chatEnabled: false } });
+    http.routes[data] = () => failure(403, 'MODULE_DISABLED');
+    http.routes[me] = () => ok({ user: { ...member, chatEnabled: false } });
     await act(async () => { await expect(result.current.request('/api/data')).rejects.toMatchObject({ status: 403 }); });
     await waitFor(() => expect(result.current.user?.chatEnabled).toBe(false));
   });
@@ -201,24 +217,24 @@ describe('sockets', () => {
 
   test('conflict: a socket that reconnected during the refresh is not connected twice', async () => {
     await start();
-    fetchMock.mockClear();
+    http.send.mockClear();
     sockets[0].connected = true;
     await sockets[0].receive('connect_error', { data: { code: 'UNAUTHENTICATED' } });
-    await waitFor(() => expect(count(refresh)).toBe(1));
+    await waitFor(() => expect(http.count(refresh)).toBe(1));
     await act(async () => { await Promise.resolve(); });
     expect(sockets[0].connect).not.toHaveBeenCalled();
   });
 
   test('a disabled module reloads the user', async () => {
     const { result } = await start();
-    routes[me] = () => json({ user: { ...member, chatEnabled: false } });
+    http.routes[me] = () => ok({ user: { ...member, chatEnabled: false } });
     await sockets[0].receive('connect_error', { data: { code: 'MODULE_DISABLED' } });
     await waitFor(() => expect(result.current.user?.chatEnabled).toBe(false));
   });
 
   test('returning to the window reloads the user', async () => {
     const { result } = await start();
-    routes[me] = () => json({ user: { ...member, displayName: 'Renamed' } });
+    http.routes[me] = () => ok({ user: { ...member, displayName: 'Renamed' } });
     act(() => { window.dispatchEvent(new Event('focus')); });
     await waitFor(() => expect(result.current.user?.displayName).toBe('Renamed'));
   });

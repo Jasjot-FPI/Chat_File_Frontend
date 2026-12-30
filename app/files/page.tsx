@@ -1,10 +1,10 @@
-import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import { AppShell } from '../../components/AppShell';
 import { FileManager } from '../../components/files/FileManager';
 import { SkeletonRows } from '../../components/ui';
+import { pageMetadata } from '../../constants/metadata';
 
-export const metadata: Metadata = { title: 'File Manager' };
+export const metadata = pageMetadata.files;
 
 export default function FilesPage() {
   return (

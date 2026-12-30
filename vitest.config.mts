@@ -14,7 +14,7 @@ export default defineConfig({
     unstubGlobals: true,
     env: { NEXT_PUBLIC_API_URL: '', NEXT_PUBLIC_SOCKET_URL: '' },
     coverage: {
-      include: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'contexts/**/*.tsx', 'services/**/*.ts', 'utils/**/*.ts', 'next.config.ts'],
+      include: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'contexts/**/*.tsx', 'services/**/*.ts', 'utils/**/*.ts', 'constants/**/*.ts', 'next.config.ts', 'proxy.ts'],
     },
   },
 });

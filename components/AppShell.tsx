@@ -4,36 +4,38 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { FolderOpen, House, LayoutDashboard, LogOut, MessageSquare, ShieldOff, Users, type LucideIcon } from 'lucide-react';
-import { useAuth, type AppUser, type UserRole } from '../contexts/AuthContext';
+import { appName, homeByRole, pageRoutes, userRoles } from '../constants/app';
+import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { errorMessage } from '../services/api';
+import { errorMessage } from '../services/api-error';
+import type { AppUser, ModuleKey, UserRole } from '../types/auth';
+import { canUseModule } from '../utils/access';
 import { Avatar, EmptyState } from './ui';
 
-export const homeByRole = { SUPER_ADMIN: '/super-admin', USER: '/' } as const satisfies Record<UserRole, string>;
-
-type NavItem = { href: '/' | '/chat' | '/files' | '/super-admin' | '/super-admin/users'; label: string; icon: LucideIcon };
+type NavItem = { href: (typeof pageRoutes)[keyof typeof pageRoutes]; label: string; icon: LucideIcon };
 
 function navigationFor(user: AppUser): NavItem[] {
-  if (user.role === 'SUPER_ADMIN') {
+  if (user.role === userRoles.superAdmin) {
     return [
-      { href: '/super-admin', label: 'Overview', icon: LayoutDashboard },
-      { href: '/super-admin/users', label: 'Users', icon: Users },
-      { href: '/files', label: 'File Manager', icon: FolderOpen },
+      { href: pageRoutes.superAdmin, label: 'Overview', icon: LayoutDashboard },
+      { href: pageRoutes.users, label: 'Users', icon: Users },
+      { href: pageRoutes.files, label: 'File Manager', icon: FolderOpen },
     ];
   }
-  const items: NavItem[] = [{ href: '/', label: 'Home', icon: House }];
-  if (user.chatEnabled) items.push({ href: '/chat', label: 'Chat', icon: MessageSquare });
-  if (user.fileManagerEnabled) items.push({ href: '/files', label: 'File Manager', icon: FolderOpen });
+  const items: NavItem[] = [{ href: pageRoutes.home, label: 'Home', icon: House }];
+  if (user.chatEnabled) items.push({ href: pageRoutes.chat, label: 'Chat', icon: MessageSquare });
+  if (user.fileManagerEnabled) items.push({ href: pageRoutes.files, label: 'File Manager', icon: FolderOpen });
   return items;
 }
 
 /**
  * Signed-in layout. Pages are shown only to the given role (any role when omitted) and,
  * when set, to users with the module. The Super Admin always has the File Manager.
- * This is navigation only: the API enforces the same rules on every request.
+ * proxy.ts already redirects by role; this repeats it with the verified user and follows changes while
+ * the page is open. Neither protects data: the API enforces the same rules on every request.
  */
 export function AppShell({ role, module, fill = false, children }: {
-  role?: UserRole; module?: 'chatEnabled' | 'fileManagerEnabled'; fill?: boolean; children: React.ReactNode;
+  role?: UserRole; module?: ModuleKey; fill?: boolean; children: React.ReactNode;
 }) {
   const { user, isLoading, logout } = useAuth();
   const router = useRouter();
@@ -42,7 +44,7 @@ export function AppShell({ role, module, fill = false, children }: {
 
   useEffect(() => {
     if (isLoading) return;
-    if (!user) router.replace('/login');
+    if (!user) router.replace(pageRoutes.login);
     else if (role && user.role !== role) router.replace(homeByRole[user.role]);
   }, [isLoading, role, router, user]);
 
@@ -55,14 +57,14 @@ export function AppShell({ role, module, fill = false, children }: {
   }
 
   const signOut = () => logout().catch((cause) => notify('error', errorMessage(cause, 'Could not sign out.')));
-  const allowed = !module || user[module] || (module === 'fileManagerEnabled' && user.role === 'SUPER_ADMIN');
+  const allowed = !module || canUseModule(user, module);
 
   return (
     <div className="flex h-dvh flex-col md:flex-row">
       <aside className="flex shrink-0 items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 md:w-60 md:flex-col md:items-stretch md:border-r md:border-b-0 md:p-4">
         <div className="flex items-center gap-3 md:mb-6 md:px-2">
           <span className="grid size-9 place-items-center rounded-xl bg-indigo-600 text-white"><MessageSquare className="size-5" /></span>
-          <span className="hidden font-semibold md:block">Chat &amp; Files</span>
+          <span className="hidden font-semibold md:block">{appName}</span>
         </div>
         <nav aria-label="Main" className="flex flex-1 gap-1 md:flex-col">
           {navigationFor(user).map(({ href, label, icon: Icon }) => (
@@ -75,7 +77,7 @@ export function AppShell({ role, module, fill = false, children }: {
           <span className="hidden md:block"><Avatar name={user.displayName} /></span>
           <div className="hidden min-w-0 flex-1 md:block">
             <p className="truncate text-sm font-medium">{user.displayName}</p>
-            <p className="truncate text-xs text-slate-500">{user.role === 'SUPER_ADMIN' ? 'Super Admin' : user.email}</p>
+            <p className="truncate text-xs text-slate-500">{user.role === userRoles.superAdmin ? 'Super Admin' : user.email}</p>
           </div>
           <button aria-label="Sign out" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900" onClick={signOut} title="Sign out" type="button"><LogOut className="size-5" /></button>
         </div>

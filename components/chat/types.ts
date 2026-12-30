@@ -33,14 +33,3 @@ export interface Receipt {
 }
 
 export type SocketReply<T = object> = ({ ok: true } & T) | { ok: false; error: { code: string; message: string } };
-
-/** Combines confirmed messages with local ones, replacing a local copy once the server confirms it. */
-export function mergeMessages(current: Message[], incoming: Message[]): Message[] {
-  const ids = new Set(incoming.map((message) => message.id));
-  const clientIds = new Set(incoming.map((message) => message.clientId).filter(Boolean));
-  const kept = current.filter((message) => !ids.has(message.id) && !(message.clientId && clientIds.has(message.clientId)));
-  return [...kept, ...incoming].sort((a, b) =>
-    Number(Boolean(a.state)) - Number(Boolean(b.state))
-    || a.createdAt.localeCompare(b.createdAt)
-    || a.id.localeCompare(b.id));
-}
