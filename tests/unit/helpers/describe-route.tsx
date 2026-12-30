@@ -1,6 +1,7 @@
 import { readdirSync } from 'node:fs';
 import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { publicPages } from '../../../constants/app';
 import type { AppUser } from '../../../types/auth';
 import { auth, resetAuth } from './auth-mock';
 import { FakeSocket } from './fake-socket';
@@ -32,6 +33,7 @@ export function describeRoute(path: string, { Page, heading, api, outcomes }: {
   Page: () => React.ReactNode; heading: string; api: string[]; outcomes: Record<Person, Outcome>;
 }) {
   const denied = 'You don’t have access to this module';
+  const isPublic = publicPages.includes(path);
   let socket: FakeSocket;
 
   function signInAs(user: AppUser | null) {
@@ -51,7 +53,7 @@ export function describeRoute(path: string, { Page, heading, api, outcomes }: {
 
       if (outcome.startsWith('/')) {
         expect(router.replace.mock.calls).toEqual([[outcome]]);
-        if (path !== '/login') expect(title()).toBeNull();
+        if (!isPublic) expect(title()).toBeNull();
       } else {
         expect(router.replace).not.toHaveBeenCalled();
         expect(screen.queryByText(denied) !== null).toBe(outcome === 'denied');
@@ -72,11 +74,11 @@ export function describeRoute(path: string, { Page, heading, api, outcomes }: {
       render(<Page />);
       expect(router.replace).not.toHaveBeenCalled();
       expect(auth.request).not.toHaveBeenCalled();
-      expect(title() !== null).toBe(path === '/login');
+      expect(title() !== null).toBe(isPublic);
     });
 
     const allowed = (Object.keys(outcomes) as Person[]).find((person) => people[person] && outcomes[person] === 'shown');
-    if (!allowed) return;
+    if (!allowed || isPublic) return; // Public pages have no menu and need no session.
 
     test('is marked as the current page in a menu that only has existing routes', () => {
       signInAs(people[allowed]);

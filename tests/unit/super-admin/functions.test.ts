@@ -3,7 +3,7 @@ import { accessMessage, replaceUser, userFilters } from '../../../components/sup
 import type { ManagedUser } from '../../../components/super-admin/types';
 
 const user = (overrides: Partial<ManagedUser> = {}): ManagedUser => ({
-  id: 'a', displayName: 'Ann', email: 'ann@example.test', isActive: true, chatEnabled: true, fileManagerEnabled: false, createdAt: '2026-01-05T10:00:00.000Z', ...overrides,
+  id: 'a', displayName: 'Ann', email: 'ann@example.test', phone: null, isActive: true, chatEnabled: true, fileManagerEnabled: false, createdAt: '2026-01-05T10:00:00.000Z', ...overrides,
 });
 
 test('filters match on status and modules', () => {

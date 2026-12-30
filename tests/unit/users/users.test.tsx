@@ -15,7 +15,7 @@ const toast = (tone: string, text: string) => waitFor(() => expect(notify).toHav
 
 describe('users', () => {
   const usersPath = '/api/super-admin/users';
-  const ann = { id: 'u1', displayName: 'Ann', email: 'ann@example.test', isActive: true, chatEnabled: false, fileManagerEnabled: true, createdAt: '2026-01-05T10:00:00.000Z' };
+  const ann = { id: 'u1', displayName: 'Ann', email: 'ann@example.test', phone: null as string | null, isActive: true, chatEnabled: false, fileManagerEnabled: true, createdAt: '2026-01-05T10:00:00.000Z' };
   const bob = { ...ann, id: 'u2', displayName: 'Bob', email: 'bob@example.test', isActive: false, chatEnabled: true, fileManagerEnabled: false };
   const annPath = `${usersPath}/u1`;
 
@@ -121,14 +121,16 @@ describe('users', () => {
     });
 
     test('details are edited', async () => {
-      routes[`PATCH ${annPath}`] = () => ({ user: { ...ann, displayName: 'Anna' } });
+      routes[`PATCH ${annPath}`] = () => ({ user: { ...ann, displayName: 'Anna', phone: '+919876543210' } });
       await show();
       click('Edit Ann');
       fill(/Name/, 'Anna');
+      fill(/Mobile number/, '9876543210');
       submit('Save changes');
       await toast('success', 'User details saved.');
-      expect(bodyOf('PATCH', annPath)).toEqual({ displayName: 'Anna', email: ann.email });
+      expect(bodyOf('PATCH', annPath)).toEqual({ displayName: 'Anna', email: ann.email, phone: '9876543210' });
       expect(screen.queryByRole('dialog')).toBeNull();
+      expect(screen.getByText('+919876543210')).toBeInTheDocument();
     });
 
     test('conflict: an email in use keeps the dialog and the typed email', async () => {
@@ -171,7 +173,7 @@ describe('users', () => {
       routes[`POST ${usersPath}`] = () => ({});
       await create();
       await toast('success', 'Account created for Cy.');
-      expect(bodyOf('POST', usersPath)).toEqual({ displayName: 'Cy', email: 'cy@example.test', password: 'long enough password', chatEnabled: true, fileManagerEnabled: false });
+      expect(bodyOf('POST', usersPath)).toEqual({ displayName: 'Cy', email: 'cy@example.test', phone: '', password: 'long enough password', chatEnabled: true, fileManagerEnabled: false });
       expect(screen.queryByRole('dialog')).toBeNull();
       await waitFor(() => expect(callsTo('GET', usersPath)).toHaveLength(2));
     });

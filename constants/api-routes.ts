@@ -13,6 +13,9 @@ export const apiRoutes = {
     refresh: '/api/auth/refresh',
     logout: '/api/auth/logout',
     me: '/api/auth/me',
+    forgotPassword: '/api/auth/forgot-password',
+    verifyOtp: '/api/auth/verify-otp',
+    resetPassword: '/api/auth/reset-password',
   },
   chat: {
     contacts: (search: string) => `/api/chat/contacts?search=${segment(search)}`,

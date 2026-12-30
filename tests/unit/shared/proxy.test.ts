@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, test } from 'vitest';
-import { pageRoutes } from '../../../constants/app';
+import { pageRoutes, publicPages } from '../../../constants/app';
 import { config, proxy } from '../../../proxy';
 
 /** Returns the redirect target, or null when the page is sent. */
@@ -13,7 +13,7 @@ function visit(path: string, role?: string): string | null {
 const allPages = Object.values(pageRoutes);
 
 describe('proxy', () => {
-  test.each(allPages.filter((path) => path !== '/login'))('sends visitors from %s to the login page', (path) => {
+  test.each(allPages.filter((path) => !publicPages.includes(path)))('sends visitors from %s to the login page', (path) => {
     expect(visit(path)).toBe('/login');
     expect(visit(path, '')).toBe('/login');
     expect(visit(path, 'toString')).toBe('/login');
@@ -21,13 +21,13 @@ describe('proxy', () => {
 
   test('protects pages that are added later', () => { expect(visit('/reports/2026')).toBe('/login'); });
 
-  test('conflict: the login page never redirects, so an outdated cookie cannot cause a loop', () => {
-    expect([visit('/login'), visit('/login', 'USER'), visit('/login', 'SUPER_ADMIN')]).toEqual([null, null, null]);
+  test.each(['/login', '/forgot-password'])('conflict: %s never redirects, so an outdated cookie cannot cause a loop', (path) => {
+    expect([visit(path), visit(path, 'USER'), visit(path, 'SUPER_ADMIN')]).toEqual([null, null, null]);
   });
 
   test.each([
     ['USER', { '/': null, '/chat': null, '/files': null, '/super-admin': '/', '/super-admin/users': '/' }],
-    ['SUPER_ADMIN', { '/': '/super-admin', '/chat': '/super-admin', '/files': null, '/super-admin': null, '/super-admin/users': null }],
+    ['SUPER_ADMIN', { '/': '/super-admin', '/chat': null, '/files': null, '/super-admin': null, '/super-admin/users': null }],
   ])('sends a %s only to pages of that role', (role, expected) => {
     expect(Object.fromEntries(Object.keys(expected).map((path) => [path, visit(path, role)]))).toEqual(expected);
   });
