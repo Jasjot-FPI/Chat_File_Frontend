@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import LoginPage from '../../../app/login/page';
+import { appName } from '../../../constants/app';
 import { auth, resetAuth } from '../helpers/auth-mock';
 import { conflict, deferred, member, superAdmin } from '../helpers/fixtures';
 import { router } from '../helpers/navigation-mock';
@@ -15,6 +16,11 @@ async function signIn() {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
   await act(async () => { fireEvent.click(screen.getByRole('button')); });
 }
+
+test('shows the application name from the constants', () => {
+  render(<LoginPage />);
+  expect(screen.getByText(appName)).toBeInTheDocument();
+});
 
 test('sends the credentials', async () => {
   auth.login.mockResolvedValue(member);
