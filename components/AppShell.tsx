@@ -4,12 +4,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { FolderOpen, House, LayoutDashboard, LogOut, MessageSquare, ShieldOff, Users, type LucideIcon } from 'lucide-react';
-import { appName, homeByRole, pageRoutes, userRoles } from '../constants/app';
+import { appName, pageRoutes, userRoles } from '../constants/app';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { errorMessage } from '../services/api-error';
 import type { AppUser, ModuleKey, UserRole } from '../types/auth';
 import { canUseModule } from '../utils/access';
+import { homePath } from './auth/functions';
 import { Avatar, EmptyState } from './ui';
 
 type NavItem = { href: (typeof pageRoutes)[keyof typeof pageRoutes]; label: string; icon: LucideIcon };
@@ -45,7 +46,7 @@ export function AppShell({ role, module, fill = false, children }: {
   useEffect(() => {
     if (isLoading) return;
     if (!user) router.replace(pageRoutes.login);
-    else if (role && user.role !== role) router.replace(homeByRole[user.role]);
+    else if (role && user.role !== role) router.replace(homePath(user));
   }, [isLoading, role, router, user]);
 
   if (isLoading || !user || (role && user.role !== role)) {
