@@ -1,19 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { ArrowRight, FolderOpen, LayoutGrid, MessageSquare } from 'lucide-react';
-import { pageRoutes } from '../../constants/app';
+import { ArrowRight, LayoutGrid } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { EmptyState } from '../ui';
-
-const modules = [
-  { key: 'chatEnabled', href: pageRoutes.chat, title: 'Chat', description: 'Message your colleagues in real time.', icon: MessageSquare },
-  { key: 'fileManagerEnabled', href: pageRoutes.files, title: 'File Manager', description: 'Store, preview and organize shared files.', icon: FolderOpen },
-] as const;
+import { enabledModules } from './functions';
 
 export function HomePanel() {
   const { user } = useAuth();
-  const enabled = modules.filter((module) => user?.[module.key]);
+  const enabled = enabledModules(user);
 
   return (
     <>

@@ -2,9 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { homeByRole } from '../../constants/app';
-import { errorMessage } from '../../services/api-error';
+import { appName } from '../../constants/app';
 import { useAuth } from '../../contexts/AuthContext';
+import { homePath, signInErrorMessage } from './functions';
 
 export function LoginForm() {
   const { user, isLoading, login } = useAuth();
@@ -15,7 +15,7 @@ export function LoginForm() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && user) router.replace(homeByRole[user.role]);
+    if (!isLoading && user) router.replace(homePath(user));
   }, [isLoading, router, user]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -26,7 +26,7 @@ export function LoginForm() {
       // The effect above redirects once the signed-in user is known.
       await login(email, password);
     } catch (cause) {
-      setError(errorMessage(cause, 'Unable to sign in. Please try again.'));
+      setError(signInErrorMessage(cause));
     } finally {
       setSubmitting(false);
     }
@@ -36,8 +36,8 @@ export function LoginForm() {
     <main className="grid min-h-screen place-items-center bg-[#f5f7fb] px-5 py-12 text-slate-900">
       <section className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10">
         <div className="mb-8 flex items-center gap-3">
-          <div className="grid size-11 place-items-center rounded-2xl bg-indigo-600 text-xl font-semibold text-white">C</div>
-          <span className="text-sm font-semibold tracking-wide text-slate-700">CHAT &amp; FILES</span>
+          <div className="grid size-11 place-items-center rounded-2xl bg-indigo-600 text-xl font-semibold text-white">{appName.charAt(0)}</div>
+          <span className="text-sm font-semibold uppercase tracking-wide text-slate-700">{appName}</span>
         </div>
         <p className="text-sm font-semibold uppercase tracking-[0.16em] text-indigo-600">Welcome back</p>
         <h1 className="mt-2 text-3xl font-semibold tracking-tight">Sign in to your account</h1>
