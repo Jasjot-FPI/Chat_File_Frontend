@@ -218,6 +218,15 @@ describe('upload', () => {
     await waitFor(() => expect(callsTo('GET', root)).toHaveLength(2));
   });
 
+  test('a file that is too large is named and not sent', async () => {
+    await show();
+    const film = new File(['x'], 'film.mp4');
+    Object.defineProperty(film, 'size', { value: 25 * 1024 * 1024 + 1 });
+    upload(film);
+    await toast('error', 'film.mp4: files can be at most 25 MB.');
+    expect(callsTo('POST', path)).toHaveLength(0);
+  });
+
   test('conflict: a rejected file is named and the others are still uploaded', async () => {
     routes[`POST ${path}`] = (init) => {
       if (((init!.data as FormData).get('file') as File).name === 'a.txt') throw conflict('Already exists.');

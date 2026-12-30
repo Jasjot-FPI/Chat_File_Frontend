@@ -14,7 +14,7 @@ const asItem = (overrides = {}): Item => ({ kind: 'folder', folder: folder(overr
 const fileItem = (overrides = {}): Item => ({ kind: 'file', file: storedFile(overrides) });
 
 test('describes the type and location of an item', () => {
-  expect([itemType(asItem()), itemType(fileItem())]).toEqual(['Folder', 'TXT']);
+  expect([itemType(asItem()), itemType(fileItem()), itemType(fileItem({ name: 'README' }))]).toEqual(['Folder', 'TXT', 'File']);
   expect(itemLocation(fileItem(), undefined)).toBe('All files');
   expect(itemLocation(fileItem({ folder: { id: 'f1', name: 'Reports' } }), undefined)).toBe('Reports');
   expect(itemLocation(asItem(), undefined)).toBe('All files');

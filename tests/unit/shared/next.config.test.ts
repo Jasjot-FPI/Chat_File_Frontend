@@ -1,5 +1,10 @@
 import { expect, test } from 'vitest';
+import { limits } from '../../../constants/app';
 import nextConfig from '../../../next.config';
+
+test('the largest upload fits through this server', () => {
+  expect(parseInt(String(nextConfig.experimental?.proxyClientMaxBodySize), 10)).toBeGreaterThan(limits.uploadMegabytes);
+});
 
 test('forwards API requests to the backend', async () => {
   await expect(nextConfig.rewrites!()).resolves.toEqual([
