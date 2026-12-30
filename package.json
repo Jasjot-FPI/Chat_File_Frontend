@@ -16,7 +16,7 @@
     "test:watch": "node tests/run.mjs",
     "test:coverage": "node tests/run.mjs run --coverage",
     "test:home": "node tests/run.mjs run --coverage --coverage.include=\"app/page.tsx\" --coverage.include=\"components/home/**\" tests/unit/home",
-    "test:login": "node tests/run.mjs run --coverage --coverage.include=\"app/login/**\" --coverage.include=\"components/auth/**\" tests/unit/login",
+    "test:login": "node tests/run.mjs run --coverage --coverage.include=\"app/{login,forgot-password}/**\" --coverage.include=\"components/auth/**\" tests/unit/login",
     "test:chat": "node tests/run.mjs run --coverage --coverage.include=\"app/chat/**\" --coverage.include=\"components/chat/**\" tests/unit/chat",
     "test:files": "node tests/run.mjs run --coverage --coverage.include=\"app/files/**\" --coverage.include=\"components/files/**\" tests/unit/files",
     "test:super-admin": "node tests/run.mjs run --coverage --coverage.include=\"app/super-admin/page.tsx\" --coverage.include=\"components/super-admin/{OverviewPanel.tsx,functions.ts}\" tests/unit/super-admin",

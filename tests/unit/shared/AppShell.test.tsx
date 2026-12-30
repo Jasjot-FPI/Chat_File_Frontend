@@ -49,12 +49,12 @@ describe('access', () => {
     expect(screen.getByText('You don’t have access to this module')).toBeInTheDocument();
   });
 
-  test('the Super Admin always has the File Manager but not Chat', () => {
+  test('the Super Admin always has every module', () => {
     resetAuth(superAdmin);
     const { rerender } = render(<AppShell fill module="fileManagerEnabled">Secret</AppShell>);
     expect(screen.getByText('Secret')).toBeInTheDocument();
     rerender(<AppShell fill module="chatEnabled">Secret</AppShell>);
-    expect(screen.queryByText('Secret')).toBeNull();
+    expect(screen.getByText('Secret')).toBeInTheDocument();
   });
 });
 
@@ -69,7 +69,7 @@ describe('navigation', () => {
   test('gives the Super Admin the admin pages', () => {
     resetAuth(superAdmin);
     render(<AppShell>Page</AppShell>);
-    expect(links()).toEqual(['/super-admin', '/super-admin/users', '/files']);
+    expect(links()).toEqual(['/super-admin', '/super-admin/users', '/chat', '/files']);
     expect(screen.getByText('Super Admin')).toBeInTheDocument();
   });
 });

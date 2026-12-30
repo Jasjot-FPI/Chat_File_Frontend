@@ -84,13 +84,14 @@ export function UsersPanel() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[56rem] text-left text-sm">
               <thead className="border-b border-slate-200 text-xs text-slate-500">
-                <tr>{['Name', 'Email', 'Status', 'Chat', 'File Manager', 'Created', 'Actions'].map((heading) => <th className="px-4 py-3 font-medium" key={heading} scope="col">{heading}</th>)}</tr>
+                <tr>{['Name', 'Email', 'Mobile', 'Status', 'Chat', 'File Manager', 'Created', 'Actions'].map((heading) => <th className="px-4 py-3 font-medium" key={heading} scope="col">{heading}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {visible.map((user) => (
                   <tr key={user.id}>
                     <td className="max-w-48 truncate px-4 py-3 font-medium">{user.displayName}</td>
                     <td className="max-w-60 truncate px-4 py-3 text-slate-600">{user.email}</td>
+                    <td className="px-4 py-3 whitespace-nowrap text-slate-600">{user.phone ?? '—'}</td>
                     <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-medium ${user.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{user.isActive ? 'Active' : 'Inactive'}</span></td>
                     <td className="px-4 py-3"><Toggle checked={user.chatEnabled} disabled={busyId === user.id} label={`Chat access for ${user.displayName}`} onChange={(chatEnabled) => update(user, { chatEnabled }, accessMessage('Chat', chatEnabled, user))} /></td>
                     <td className="px-4 py-3"><Toggle checked={user.fileManagerEnabled} disabled={busyId === user.id} label={`File Manager access for ${user.displayName}`} onChange={(fileManagerEnabled) => update(user, { fileManagerEnabled }, accessMessage('File Manager', fileManagerEnabled, user))} /></td>

@@ -13,6 +13,7 @@ export const pageMetadata = {
   // The template does not apply to the page next to the root layout, so this is the whole title.
   home: { title: appName, description: 'Your modules at a glance.' },
   login: { title: 'Sign in', description: 'Sign in to your account.' },
+  forgotPassword: { title: 'Forgot password', description: 'Choose a new password with an OTP.' },
   chat: { title: 'Chat', description: 'Message your colleagues in real time.' },
   files: { title: 'File Manager', description: 'Store, preview and organize shared files.' },
   superAdmin: { title: 'Overview', description: 'Accounts and module access across the platform.' },
