@@ -30,6 +30,20 @@ export const sessionRefreshLock = 'session-refresh';
 
 export const socketNamespaces = { chat: '/chat', session: '/session' } as const;
 
+/** Names agreed with the API. Events of Socket.IO itself, such as "connect", are not listed. */
+export const socketEvents = {
+  sessionUpdated: 'session:updated',
+  sessionEnded: 'session:ended',
+  presence: 'presence',
+  presenceSnapshot: 'presence:snapshot',
+  typing: 'typing',
+  messageSend: 'message:send',
+  messageNew: 'message:new',
+  messageDelivered: 'message:delivered',
+  conversationRead: 'conversation:read',
+  conversationReceipt: 'conversation:receipt',
+} as const;
+
 export const errorCodes = {
   unauthenticated: 'UNAUTHENTICATED',
   moduleDisabled: 'MODULE_DISABLED',

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { MessageSquare } from 'lucide-react';
 import { apiRoutes } from '../../constants/api-routes';
-import { errorCodes, socketNamespaces, timing } from '../../constants/app';
+import { errorCodes, socketEvents, socketNamespaces, timing } from '../../constants/app';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { errorMessage } from '../../services/api-error';
@@ -43,7 +43,7 @@ export function ChatModule() {
       setConversations((current) => mergeConversations(current, result.conversations));
       setLoadError('');
       for (const { id, unreadCount, lastMessage } of result.conversations) {
-        if (unreadCount > 0 && lastMessage) socketRef.current?.emit('message:delivered', { conversationId: id, messageId: lastMessage.id });
+        if (unreadCount > 0 && lastMessage) socketRef.current?.emit(socketEvents.messageDelivered, { conversationId: id, messageId: lastMessage.id });
       }
     } catch (cause) {
       setLoadError(errorMessage(cause, 'Could not load your conversations.'));
@@ -68,14 +68,14 @@ export function ChatModule() {
       void loadConversations();
     });
     socket.on('disconnect', () => { setConnected(false); setTyping(new Set()); });
-    socket.on('presence:snapshot', (event: { userIds: string[] }) => setOnline(new Set(event.userIds)));
-    socket.on('presence', (event: { userId: string; online: boolean }) => setOnline((current) => withMember(current, event.userId, event.online)));
-    socket.on('typing', (event: { conversationId: string; isTyping: boolean }) => setPeerTyping(event.conversationId, event.isTyping));
-    socket.on('message:new', ({ message }: { message: Message }) => {
+    socket.on(socketEvents.presenceSnapshot, (event: { userIds: string[] }) => setOnline(new Set(event.userIds)));
+    socket.on(socketEvents.presence, (event: { userId: string; online: boolean }) => setOnline((current) => withMember(current, event.userId, event.online)));
+    socket.on(socketEvents.typing, (event: { conversationId: string; isTyping: boolean }) => setPeerTyping(event.conversationId, event.isTyping));
+    socket.on(socketEvents.messageNew, ({ message }: { message: Message }) => {
       const incoming = message.senderId !== userId;
       if (incoming) {
         setPeerTyping(message.conversationId, false);
-        socket.emit('message:delivered', { conversationId: message.conversationId, messageId: message.id });
+        socket.emit(socketEvents.messageDelivered, { conversationId: message.conversationId, messageId: message.id });
       }
       setHistory((current) => (current?.conversationId === message.conversationId
         ? { ...current, messages: mergeMessages(current.messages, [message]) }
@@ -83,7 +83,7 @@ export function ChatModule() {
       // Reloading keeps order, unread totals and brand-new conversations correct with one code path.
       void loadConversations();
     });
-    socket.on('conversation:receipt', (receipt: Receipt) => setConversations((current) => (
+    socket.on(socketEvents.conversationReceipt, (receipt: Receipt) => setConversations((current) => (
       current?.map((conversation) => applyReceipt(conversation, receipt, userId)) ?? null)));
 
     return () => {
@@ -125,7 +125,7 @@ export function ChatModule() {
   const lastIncomingId = activeHistory?.messages.findLast((message) => message.senderId !== userId)?.id;
   useEffect(() => {
     if (!activeId || !lastIncomingId || !focused || !connected) return;
-    socketRef.current?.emit('conversation:read', { conversationId: activeId, messageId: lastIncomingId });
+    socketRef.current?.emit(socketEvents.conversationRead, { conversationId: activeId, messageId: lastIncomingId });
   }, [activeId, connected, focused, lastIncomingId]);
 
   async function openContact(contact: Contact) {
@@ -161,7 +161,7 @@ export function ChatModule() {
     try {
       const socket = socketRef.current;
       if (!socket) throw new Error('Not connected.');
-      const reply = await socket.timeout(timing.messageAckTimeout).emitWithAck('message:send', { conversationId, body, clientId }) as SocketReply<{ message: Message }>;
+      const reply = await socket.timeout(timing.messageAckTimeout).emitWithAck(socketEvents.messageSend, { conversationId, body, clientId }) as SocketReply<{ message: Message }>;
       if (reply.ok) {
         put(reply.message);
         return;
@@ -190,7 +190,7 @@ export function ChatModule() {
             onBack={() => setActiveId(null)}
             onLoadOlder={loadOlder}
             onSend={(body, clientId) => sendMessage(active.id, body, clientId)}
-            onTyping={(isTyping) => { if (connected) socketRef.current?.emit('typing', { conversationId: active.id, isTyping }); }}
+            onTyping={(isTyping) => { if (connected) socketRef.current?.emit(socketEvents.typing, { conversationId: active.id, isTyping }); }}
             online={online.has(active.peer.id)}
             typing={typing.has(active.id)}
             userId={userId}
