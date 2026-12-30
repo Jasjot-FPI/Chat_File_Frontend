@@ -1,0 +1,63 @@
+/** Application-wide constants. Also used by proxy.ts, so keep browser and React code out of this file. */
+
+export const appName = 'Chat & Files';
+export const appDescription = 'Team chat and file management.';
+
+export const userRoles = { superAdmin: 'SUPER_ADMIN', user: 'USER' } as const;
+
+/** Page addresses. API addresses are in api-routes.ts. */
+export const pageRoutes = {
+  home: '/',
+  login: '/login',
+  chat: '/chat',
+  files: '/files',
+  superAdmin: '/super-admin',
+  users: '/super-admin/users',
+} as const;
+
+export const homeByRole = {
+  [userRoles.superAdmin]: pageRoutes.superAdmin,
+  [userRoles.user]: pageRoutes.home,
+} as const;
+
+/** Lets proxy.ts know that someone is signed in, and with which role. It is a hint, not a credential. */
+export const sessionCookie = {
+  name: 'session_role',
+  maxAgeSeconds: 30 * 24 * 60 * 60, // Same as the refresh token of the API.
+} as const;
+
+export const sessionRefreshLock = 'session-refresh';
+
+export const socketNamespaces = { chat: '/chat', session: '/session' } as const;
+
+export const errorCodes = {
+  unauthenticated: 'UNAUTHENTICATED',
+  moduleDisabled: 'MODULE_DISABLED',
+  peerUnavailable: 'PEER_UNAVAILABLE',
+  network: 'NETWORK_ERROR',
+  requestFailed: 'REQUEST_FAILED',
+} as const;
+
+/** Milliseconds. */
+export const timing = {
+  searchDelay: 250,
+  contactSearchDelay: 200,
+  messageAckTimeout: 10_000,
+  typingInterval: 2500,
+  peerTypingTimeout: 5000,
+  downloadUrlLifetime: 60_000,
+  successToast: 4000,
+  errorToast: 8000,
+} as const;
+
+export const limits = {
+  messageLength: 4000,
+  itemNameLength: 200,
+  fileSearchLength: 100,
+  userNameMinLength: 2,
+  userNameMaxLength: 100,
+  passwordMinLength: 12,
+  previewRows: 500,
+  previewColumns: 50,
+  visibleToasts: 4,
+} as const;

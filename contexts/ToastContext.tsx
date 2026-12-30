@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { CircleAlert, CircleCheck, X } from 'lucide-react';
+import { limits, timing } from '../constants/app';
 
 type Tone = 'success' | 'error';
 interface Toast { id: number; tone: Tone; message: string }
@@ -14,8 +15,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const dismiss = useCallback((id: number) => setToasts((current) => current.filter((toast) => toast.id !== id)), []);
   const notify = useCallback((tone: Tone, message: string) => {
     const id = ++nextId;
-    setToasts((current) => [...current.slice(-3), { id, tone, message }]);
-    setTimeout(() => dismiss(id), tone === 'error' ? 8000 : 4000);
+    setToasts((current) => [...current.slice(1 - limits.visibleToasts), { id, tone, message }]);
+    setTimeout(() => dismiss(id), tone === 'error' ? timing.errorToast : timing.successToast);
   }, [dismiss]);
 
   // Re-opening the popover keeps messages above any modal dialog that is currently open.

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, CheckCheck, CircleAlert, Clock, SendHorizontal, WifiOff } from 'lucide-react';
+import { limits, timing } from '../../constants/app';
 import { formatDay, formatTime, isSameDay } from '../../utils/format';
 import { Avatar, Button, IconButton, inputClass, SkeletonRows } from '../ui';
+import { messageStatus } from './functions';
 import type { Conversation, Message } from './types';
-
-const typingIntervalMs = 2500;
 
 export function MessagePane({ conversation, messages, hasMore, userId, online, typing, connected, onBack, onLoadOlder, onSend, onTyping }: {
   conversation: Conversation;
@@ -42,12 +42,12 @@ export function MessagePane({ conversation, messages, hasMore, userId, online, t
       stopTyping();
       return;
     }
-    if (Date.now() - lastTypingAt.current > typingIntervalMs) {
+    if (Date.now() - lastTypingAt.current > timing.typingInterval) {
       lastTypingAt.current = Date.now();
       onTyping(true);
     }
     clearTimeout(idleTimer.current);
-    idleTimer.current = setTimeout(stopTyping, typingIntervalMs);
+    idleTimer.current = setTimeout(stopTyping, timing.typingInterval);
   }
 
   function submit(event?: FormEvent) {
@@ -102,7 +102,7 @@ export function MessagePane({ conversation, messages, hasMore, userId, online, t
           <textarea
             aria-label="Message"
             className={`max-h-36 min-h-10 resize-none field-sizing-content ${inputClass}`}
-            maxLength={4000}
+            maxLength={limits.messageLength}
             onChange={(event) => changeDraft(event.target.value)}
             onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); submit(); } }}
             placeholder="Type a message"
@@ -133,9 +133,10 @@ function Bubble({ message, mine, conversation, onRetry }: { message: Message; mi
   );
 }
 
+const statusIcons = { Sending: Clock, Sent: Check, Delivered: CheckCheck, Read: CheckCheck };
+
 function Status({ message, conversation }: { message: Message; conversation: Conversation }) {
-  if (message.state) return <Clock aria-label="Sending" className="size-3.5" role="img" />;
-  if (conversation.peerReadAt && conversation.peerReadAt >= message.createdAt) return <CheckCheck aria-label="Read" className="size-3.5 text-sky-300" role="img" />;
-  if (conversation.peerDeliveredAt && conversation.peerDeliveredAt >= message.createdAt) return <CheckCheck aria-label="Delivered" className="size-3.5" role="img" />;
-  return <Check aria-label="Sent" className="size-3.5" role="img" />;
+  const status = messageStatus(message, conversation);
+  const Icon = statusIcons[status];
+  return <Icon aria-label={status} className={`size-3.5 ${status === 'Read' ? 'text-sky-300' : ''}`} role="img" />;
 }

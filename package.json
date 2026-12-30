@@ -1,14 +1,30 @@
 {
   "name": "frontend",
   "version": "0.1.0",
+  "description": "Team chat and file management: web application.",
   "private": true,
+  "engines": {
+    "node": ">=24.15.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "node tests/run.mjs run",
+    "test:watch": "node tests/run.mjs",
+    "test:coverage": "node tests/run.mjs run --coverage",
+    "test:home": "node tests/run.mjs run --coverage --coverage.include=\"app/page.tsx\" --coverage.include=\"components/home/**\" tests/unit/home",
+    "test:login": "node tests/run.mjs run --coverage --coverage.include=\"app/login/**\" --coverage.include=\"components/auth/**\" tests/unit/login",
+    "test:chat": "node tests/run.mjs run --coverage --coverage.include=\"app/chat/**\" --coverage.include=\"components/chat/**\" tests/unit/chat",
+    "test:files": "node tests/run.mjs run --coverage --coverage.include=\"app/files/**\" --coverage.include=\"components/files/**\" tests/unit/files",
+    "test:super-admin": "node tests/run.mjs run --coverage --coverage.include=\"app/super-admin/page.tsx\" --coverage.include=\"components/super-admin/{OverviewPanel.tsx,functions.ts}\" tests/unit/super-admin",
+    "test:users": "node tests/run.mjs run --coverage --coverage.include=\"app/super-admin/users/**\" --coverage.include=\"components/super-admin/{UsersPanel,UserDialogs}.tsx\" tests/unit/users",
+    "test:shared": "node tests/run.mjs run --coverage --coverage.include=\"app/layout.tsx\" --coverage.include=\"components/*.tsx\" --coverage.include=\"contexts/**\" --coverage.include=\"services/**\" --coverage.include=\"utils/**\" --coverage.include=\"next.config.ts\" --coverage.include=\"constants/**\" --coverage.include=\"proxy.ts\" tests/unit/shared"
   },
   "dependencies": {
+    "axios": "^1.23.0",
     "lucide-react": "^1.96.0",
     "mammoth": "^1.13.1",
     "next": "16.5.3",
@@ -19,12 +35,20 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "jsdom": "^31.3.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

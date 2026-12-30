@@ -2,25 +2,26 @@
 
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronRight, Download, Eye, File as FileIcon, FileImage, FileSpreadsheet, FileText, Folder as FolderIcon,
   FolderInput, FolderOpen, FolderPlus, Pencil, Search, Trash2, Upload,
 } from 'lucide-react';
+import { apiRoutes } from '../../constants/api-routes';
+import { limits, timing } from '../../constants/app';
 import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
-import { errorMessage } from '../../services/api';
+import { errorMessage } from '../../services/api-error';
 import { formatBytes, formatDate } from '../../utils/format';
 import { Button, ConfirmDialog, EmptyState, IconButton, inputClass, SkeletonRows } from '../ui';
 import { FilePreview } from './FilePreview';
 import { MoveDialog } from './MoveDialog';
 import { NameDialog } from './NameDialog';
-import { itemName, itemPath, type Folder, type Item, type StoredFile } from './types';
+import { folderHref, itemLocation, itemName, itemPath, itemType, listItems, moveChange, rootFolderName, saveBlob } from './functions';
+import type { Item, Listing, StoredFile } from './types';
 
-interface Listing { folders: Folder[]; files: StoredFile[]; breadcrumbs?: { id: string; name: string }[] }
 type Dialog = { type: 'new-folder' } | { type: 'rename' | 'move' | 'delete'; item: Item } | { type: 'preview'; file: StoredFile };
 
-const folderHref = (id: string | null) => (id ? { pathname: '/files', query: { folder: id } } : '/files');
 const previewIcons = { pdf: FileText, image: FileImage, text: FileText, docx: FileText, xlsx: FileSpreadsheet };
 
 export function FileManager() {
@@ -38,10 +39,8 @@ export function FileManager() {
   const input = useRef<HTMLInputElement>(null);
 
   const query = search.trim();
-  const path = query
-    ? `/api/files/search?q=${encodeURIComponent(query)}`
-    : `/api/files/items${folderId ? `?folderId=${encodeURIComponent(folderId)}` : ''}`;
-  const reload = useCallback(() => setVersion((current) => current + 1), []);
+  const path = query ? apiRoutes.files.search(query) : apiRoutes.files.items(folderId);
+  const reload = () => setVersion((current) => current + 1);
 
   useEffect(() => {
     let active = true;
@@ -49,26 +48,23 @@ export function FileManager() {
       request<Listing>(path)
         .then((data) => { if (active) { setListing({ key: path, data }); setError(null); } })
         .catch((cause) => { if (active) setError({ key: path, message: errorMessage(cause, 'Could not load files.') }); });
-    }, query ? 250 : 0);
+    }, query ? timing.searchDelay : 0);
     return () => { active = false; clearTimeout(timer); };
   }, [path, query, request, version]);
 
   // Keep showing earlier search results while typing, but never another folder's content.
   const data = listing && (listing.key === path || (query && listing.key.includes('/search'))) ? listing.data : null;
-  const items: Item[] = data ? [
-    ...data.folders.map((folder): Item => ({ kind: 'folder', folder })),
-    ...data.files.map((file): Item => ({ kind: 'file', file })),
-  ] : [];
+  const items: Item[] = data ? listItems(data) : [];
 
   async function uploadFiles(files: File[]) {
     if (files.length === 0 || upload) return;
     let uploaded = 0;
     for (const [index, file] of files.entries()) {
       setUpload({ done: index, total: files.length });
-      const body = new FormData();
-      body.append('file', file);
+      const data = new FormData();
+      data.append('file', file);
       try {
-        await request(`/api/files/upload${folderId ? `?folderId=${encodeURIComponent(folderId)}` : ''}`, { method: 'POST', body });
+        await request(apiRoutes.files.upload(folderId), { method: 'POST', data });
         uploaded += 1;
       } catch (cause) {
         notify('error', `${file.name}: ${errorMessage(cause, 'Upload failed.')}`);
@@ -95,16 +91,11 @@ export function FileManager() {
     }
   }
 
-  const patch = (item: Item, change: object) => request(itemPath(item), { method: 'PATCH', body: JSON.stringify(change) });
+  const patch = (item: Item, change: object) => request(itemPath(item), { method: 'PATCH', data: change });
 
   async function download(file: StoredFile) {
     try {
-      const url = URL.createObjectURL(await requestBlob(`/api/files/${file.id}/download`));
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = file.name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      saveBlob(await requestBlob(apiRoutes.files.download(file.id)), file.name);
     } catch (cause) {
       notify('error', errorMessage(cause, 'Could not download the file.'));
     }
@@ -134,7 +125,7 @@ export function FileManager() {
           <nav aria-label="Folder path" className="flex min-w-0 flex-1 flex-wrap items-center gap-1 text-sm">
             {query ? <span className="font-medium">Results for “{query}”</span> : (
               <>
-                <Link className="rounded px-1.5 py-1 font-medium hover:bg-slate-100" href={folderHref(null)}>All files</Link>
+                <Link className="rounded px-1.5 py-1 font-medium hover:bg-slate-100" href={folderHref(null)}>{rootFolderName}</Link>
                 {data?.breadcrumbs?.map((crumb) => (
                   <span className="flex min-w-0 items-center gap-1" key={crumb.id}>
                     <ChevronRight className="size-4 shrink-0 text-slate-400" />
@@ -146,7 +137,7 @@ export function FileManager() {
           </nav>
           <label className="relative sm:w-72">
             <Search className="absolute top-2.5 left-3 size-4 text-slate-400" />
-            <input aria-label="Search files and folders" className={`${inputClass} pl-9`} maxLength={100} onChange={(event) => setSearch(event.target.value)} placeholder="Search files and folders" type="search" value={search} />
+            <input aria-label="Search files and folders" className={`${inputClass} pl-9`} maxLength={limits.fileSearchLength} onChange={(event) => setSearch(event.target.value)} placeholder="Search files and folders" type="search" value={search} />
           </label>
         </div>
 
@@ -167,9 +158,6 @@ export function FileManager() {
                   const name = itemName(item);
                   const entry = item.kind === 'folder' ? item.folder : item.file;
                   const Icon = item.kind === 'folder' ? FolderIcon : item.file.preview ? previewIcons[item.file.preview] : FileIcon;
-                  const location = item.kind === 'file' ? item.file.folder?.name ?? 'All files'
-                    : item.folder.parentFolderId === null ? 'All files'
-                      : data.breadcrumbs?.at(-1)?.name ?? 'Subfolder';
                   const label = <><Icon className={`size-5 shrink-0 ${item.kind === 'folder' ? 'fill-amber-100 text-amber-500' : 'text-slate-400'}`} /><span className="truncate">{name}</span></>;
                   const nameClass = 'flex w-full min-w-0 items-center gap-3 text-left font-medium hover:text-indigo-700';
                   return (
@@ -179,11 +167,11 @@ export function FileManager() {
                           ? <Link className={nameClass} href={folderHref(item.folder.id)} onClick={() => setSearch('')} title={name}>{label}</Link>
                           : <button className={nameClass} onClick={() => (item.file.preview ? setDialog({ type: 'preview', file: item.file }) : download(item.file))} title={name} type="button">{label}</button>}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap text-slate-600">{item.kind === 'folder' ? 'Folder' : name.split('.').at(-1)?.toUpperCase()}</td>
+                      <td className="px-4 py-3 whitespace-nowrap text-slate-600">{itemType(item)}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-600 tabular-nums">{item.kind === 'folder' ? '–' : formatBytes(item.file.sizeBytes)}</td>
                       <td className="px-4 py-3 whitespace-nowrap text-slate-600">{formatDate(entry.createdAt)}</td>
                       <td className="max-w-36 truncate px-4 py-3 text-slate-600">{entry.owner.displayName}</td>
-                      <td className="max-w-36 truncate px-4 py-3 text-slate-600">{location}</td>
+                      <td className="max-w-36 truncate px-4 py-3 text-slate-600">{itemLocation(item, data.breadcrumbs)}</td>
                       <td className="px-4 py-3 whitespace-nowrap">
                         {item.kind === 'file' && item.file.preview && <IconButton icon={Eye} label={`Preview ${name}`} onClick={() => setDialog({ type: 'preview', file: item.file })} />}
                         {item.kind === 'file' && <IconButton icon={Download} label={`Download ${name}`} onClick={() => download(item.file)} />}
@@ -200,9 +188,9 @@ export function FileManager() {
         )}
       </section>
 
-      {dialog?.type === 'new-folder' && <NameDialog action="Create" busy={busy} initial="" onClose={() => setDialog(null)} onSubmit={(name) => save(() => request('/api/files/folders', { method: 'POST', body: JSON.stringify({ name, parentFolderId: folderId }) }), 'Folder created.')} title="New folder" />}
+      {dialog?.type === 'new-folder' && <NameDialog action="Create" busy={busy} initial="" onClose={() => setDialog(null)} onSubmit={(name) => save(() => request(apiRoutes.files.folders, { method: 'POST', data: { name, parentFolderId: folderId } }), 'Folder created.')} title="New folder" />}
       {dialog?.type === 'rename' && <NameDialog action="Rename" busy={busy} initial={itemName(dialog.item)} onClose={() => setDialog(null)} onSubmit={(name) => save(() => patch(dialog.item, { name }), 'Renamed.')} title={`Rename ${dialog.item.kind}`} />}
-      {dialog?.type === 'move' && <MoveDialog busy={busy} item={dialog.item} onClose={() => setDialog(null)} onMove={(destination) => save(() => patch(dialog.item, dialog.item.kind === 'folder' ? { parentFolderId: destination } : { folderId: destination }), 'Moved.')} />}
+      {dialog?.type === 'move' && <MoveDialog busy={busy} item={dialog.item} onClose={() => setDialog(null)} onMove={(destination) => save(() => patch(dialog.item, moveChange(dialog.item, destination)), 'Moved.')} />}
       {dialog?.type === 'delete' && (
         <ConfirmDialog
           action="Delete"
