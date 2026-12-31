@@ -31,8 +31,10 @@ export const sessionCookie = {
 } as const;
 
 export const sessionRefreshLock = 'session-refresh';
+/** Tells the other tabs of this browser about a sign-out. */
+export const signOutChannel = 'sign-out';
 
-export const socketNamespaces = { chat: '/chat', session: '/session' } as const;
+export const socketNamespaces = { chat: '/chat', calls: '/calls', session: '/session' } as const;
 
 /** Names agreed with the API. Events of Socket.IO itself, such as "connect", are not listed. */
 export const socketEvents = {
@@ -43,9 +45,20 @@ export const socketEvents = {
   typing: 'typing',
   messageSend: 'message:send',
   messageNew: 'message:new',
+  messageUpdated: 'message:updated',
   messageDelivered: 'message:delivered',
   conversationRead: 'conversation:read',
   conversationReceipt: 'conversation:receipt',
+  conversationUpdated: 'conversation:updated',
+  callStart: 'call:start',
+  callIncoming: 'call:incoming',
+  callAccept: 'call:accept',
+  callJoined: 'call:joined',
+  callLeft: 'call:left',
+  callOngoing: 'call:ongoing',
+  callSignal: 'call:signal',
+  callEnd: 'call:end',
+  callEnded: 'call:ended',
 } as const;
 
 export const errorCodes = {
@@ -64,12 +77,16 @@ export const timing = {
   typingInterval: 2500,
   peerTypingTimeout: 5000,
   downloadUrlLifetime: 60_000,
+  messageHighlight: 2000,
   successToast: 4000,
   errorToast: 8000,
 } as const;
 
 export const limits = {
+  uploadMegabytes: 25, // Same as MAX_UPLOAD_MB of the API. next.config.ts must allow a little more.
   messageLength: 4000,
+  messageEditMinutes: 15, // Same as the API.
+  groupNameLength: 100,
   itemNameLength: 200,
   fileSearchLength: 100,
   userNameMinLength: 2,

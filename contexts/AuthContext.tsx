@@ -4,11 +4,12 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { AxiosRequestConfig } from 'axios';
 import { io, type Socket } from 'socket.io-client';
 import { apiRoutes } from '../constants/api-routes';
-import { errorCodes, socketEvents, socketNamespaces } from '../constants/app';
+import { errorCodes, signOutChannel, socketEvents, socketNamespaces } from '../constants/app';
 import { ApiError } from '../services/api-error';
 import { apiBaseUrl, createAuthApi, publicApi } from '../services/http';
 import { fetchCurrentUser, getAccessToken, refreshSession, rememberRole, setAccessToken } from '../services/session';
 import type { AppUser, SessionResponse } from '../types/auth';
+import { socketUrl } from '../utils/socket-url';
 
 export type RequestOptions = Pick<AxiosRequestConfig, 'method' | 'data'>;
 type SocketNamespace = (typeof socketNamespaces)[keyof typeof socketNamespaces];
@@ -74,6 +75,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = useCallback(async () => {
     await publicApi.post(apiRoutes.auth.logout);
     installSession(null);
+    const channel = new BroadcastChannel(signOutChannel);
+    channel.postMessage(null);
+    channel.close();
+  }, [installSession]);
+
+  // All tabs share one session. A tab that stayed signed in would also keep the user online in Chat.
+  useEffect(() => {
+    const channel = new BroadcastChannel(signOutChannel);
+    channel.onmessage = () => installSession(null);
+    return () => channel.close();
   }, [installSession]);
 
   const request = useCallback(async <T,>(path: string, options?: RequestOptions): Promise<T> => (
@@ -84,9 +95,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (await authApi.get<Blob>(path, { responseType: 'blob' })).data
   ), [authApi]);
 
-  // Socket.IO uses the backend's public URL when configured.
   const openSocket = useCallback((namespace: SocketNamespace): Socket => {
-    const baseUrl = process.env.NEXT_PUBLIC_SOCKET_URL || apiBaseUrl || window.location.origin;
+    const baseUrl = socketUrl(process.env.NEXT_PUBLIC_SOCKET_URL || apiBaseUrl, window.location);
     const socket = io(`${baseUrl}${namespace}`, {
       auth: (provide) => { provide({ token: getAccessToken() }); },
     });

@@ -10,6 +10,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "https": "node scripts/https.mjs",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "node tests/run.mjs run",
@@ -18,6 +19,7 @@
     "test:home": "node tests/run.mjs run --coverage --coverage.include=\"app/page.tsx\" --coverage.include=\"components/home/**\" tests/unit/home",
     "test:login": "node tests/run.mjs run --coverage --coverage.include=\"app/{login,forgot-password}/**\" --coverage.include=\"components/auth/**\" tests/unit/login",
     "test:chat": "node tests/run.mjs run --coverage --coverage.include=\"app/chat/**\" --coverage.include=\"components/chat/**\" tests/unit/chat",
+    "test:calls": "node tests/run.mjs run --coverage --coverage.include=\"components/calls/**\" tests/unit/calls",
     "test:files": "node tests/run.mjs run --coverage --coverage.include=\"app/files/**\" --coverage.include=\"components/files/**\" tests/unit/files",
     "test:super-admin": "node tests/run.mjs run --coverage --coverage.include=\"app/super-admin/page.tsx\" --coverage.include=\"components/super-admin/{OverviewPanel.tsx,functions.ts}\" tests/unit/super-admin",
     "test:users": "node tests/run.mjs run --coverage --coverage.include=\"app/super-admin/users/**\" --coverage.include=\"components/super-admin/{UsersPanel,UserDialogs}.tsx\" tests/unit/users",
@@ -47,6 +49,7 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "jsdom": "^31.3.0",
+    "selfsigned": "^5.5.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^5.1.2"

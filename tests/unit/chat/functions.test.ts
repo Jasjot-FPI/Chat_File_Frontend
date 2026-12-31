@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
-import { applyReceipt, mergeConversations, mergeMessages, messageStatus, withMember } from '../../../components/chat/functions';
-import { conversation, message } from '../helpers/fixtures';
+import { emojiGroups } from '../../../constants/emojis';
+import { applyReceipt, findEmojis, insertText, lastMessageText, mergeConversations, mergeMessages, messageStatus, withMember } from '../../../components/chat/functions';
+import { conversation, groupConversation, groupMember, message } from '../helpers/fixtures';
 
 const at = (minute: number) => `2026-01-05T10:0${minute}:00.000Z`;
 const ids = (messages: { id: string }[]) => messages.map(({ id }) => id);
@@ -60,4 +61,52 @@ test('messageStatus reports the furthest confirmed step', () => {
 test('withMember returns a changed copy', () => {
   const before = new Set(['a']);
   expect([[...withMember(before, 'b', true)], [...withMember(before, 'a', false)], [...before]]).toEqual([['a', 'b'], [], ['a']]);
+});
+
+test('a group that the server no longer lists is dropped, even without messages', () => {
+  expect(mergeConversations([groupConversation()], [conversation()])).toEqual([conversation()]);
+});
+
+test('a group message is read or delivered once that is true for every other member who can chat', () => {
+  const status = (pat: object, quinn: object) => messageStatus(message({ senderId: 'me' }), groupConversation({
+    group: { name: 'Team', members: [groupMember('me', 'Mia'), groupMember('peer', 'Pat', pat), groupMember('quinn', 'Quinn', quinn)] },
+  }));
+  const read = { lastDeliveredAt: at(1), lastReadAt: at(1) };
+  expect(status(read, {})).toBe('Sent');
+  expect(status(read, { lastDeliveredAt: at(1) })).toBe('Delivered');
+  expect(status(read, read)).toBe('Read');
+  expect(status(read, { available: false })).toBe('Read');
+  const alone = groupConversation({ group: { name: 'Team', members: [groupMember('me', 'Mia')] } });
+  expect(messageStatus(message({ senderId: 'me' }), alone)).toBe('Sent');
+});
+
+test('a receipt in a group updates only that member', () => {
+  const receipt = { conversationId: 'g1', userId: 'quinn', lastDeliveredAt: at(1), lastReadAt: null };
+  const members = applyReceipt(groupConversation(), receipt, 'me').group!.members;
+  expect(members.map((member) => member.lastDeliveredAt)).toEqual([null, null, at(1)]);
+});
+
+test('the last message of a group names its sender', () => {
+  const lastMessage = message({ sender: { displayName: 'Pat Peer' } });
+  expect(lastMessageText(groupConversation({ lastMessage }), 'me')).toBe('Pat Peer: Hello');
+  expect(lastMessageText(groupConversation({ lastMessage }), 'peer')).toBe('You: Hello');
+  expect(lastMessageText(conversation({ lastMessage }), 'me')).toBe('Hello');
+});
+
+test('a file shows its name in the conversation list', () => {
+  const lastMessage = message({ senderId: 'me', body: '', attachment: { name: 'plan.zip', mimeType: 'application/zip', sizeBytes: 1 } });
+  expect(lastMessageText(conversation({ lastMessage }), 'me')).toBe('You: 📎 plan.zip');
+});
+
+test('text is inserted at the cursor or replaces the selection', () => {
+  expect(insertText('ab', '😀', 1, 1)).toEqual({ text: 'a😀b', cursor: 3 });
+  expect(insertText('abc', 'x', 0, 2)).toEqual({ text: 'xc', cursor: 1 });
+});
+
+test('emojis are found by the start of a word, and each one is listed once with words', () => {
+  expect(findEmojis('THUMB', '').map(({ symbol }) => symbol)).toEqual(['👍', '👎']);
+  expect(findEmojis(' ', 'unknown')).toEqual([]);
+  const all = emojiGroups.flatMap(({ emojis }) => emojis);
+  expect(new Set(all.map(({ symbol }) => symbol)).size).toBe(all.length);
+  expect(all.filter(({ symbol, words }) => !words || /[a-z]/.test(symbol))).toEqual([]);
 });

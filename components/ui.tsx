@@ -99,11 +99,11 @@ export function SkeletonRows({ rows = 5 }: { rows?: number }) {
   );
 }
 
-export function Avatar({ name, online }: { name: string; online?: boolean }) {
+export function Avatar({ name, online, icon: Icon }: { name: string; online?: boolean; icon?: LucideIcon }) {
   const initials = name.split(/\s+/).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join('');
   return (
     <span className="relative grid size-10 shrink-0 place-items-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
-      {initials}
+      {Icon ? <Icon className="size-5" /> : initials}
       {online && <span aria-label="Online" className="absolute right-0 bottom-0 size-3 rounded-full border-2 border-white bg-emerald-500" role="img" />}
     </span>
   );
