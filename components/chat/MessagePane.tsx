@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, ArrowLeft, Info, Pin, PinOff, Search, Users, WifiOff } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Info, Phone, Pin, PinOff, Search, Users, Video, WifiOff } from 'lucide-react';
 import { apiRoutes } from '../../constants/api-routes';
 import { timing } from '../../constants/app';
 import { useAuth } from '../../contexts/AuthContext';
@@ -9,6 +9,7 @@ import { useToast } from '../../contexts/ToastContext';
 import { errorMessage } from '../../services/api-error';
 import { copyText } from '../../utils/copy-text';
 import { formatDay, isSameDay } from '../../utils/format';
+import type { OngoingCall } from '../calls/types';
 import { Avatar, Button, IconButton, SkeletonRows } from '../ui';
 import { MessageBubble } from './MessageBubble';
 import { MessageComposer, type ComposerMode } from './MessageComposer';
@@ -20,7 +21,7 @@ import type { Conversation, Message } from './types';
 
 type Popup = { type: 'menu'; message: Message; anchor: DOMRect; actions: MessageAction[] } | { type: 'delete' | 'forward' | 'info'; message: Message };
 
-export function MessagePane({ conversation, conversations, messages, hasMore, userId, online, typing, connected, onBack, onChanged, onHidden, onLoadOlder, onLoadUntil, onRetry, onSend, onSendFiles, onShowGroup, onTyping }: {
+export function MessagePane({ conversation, conversations, messages, hasMore, userId, online, typing, connected, canCall, ongoingCall, onBack, onCall, onChanged, onHidden, onLoadOlder, onLoadUntil, onRetry, onSend, onSendFiles, onShowGroup, onTyping }: {
   conversation: Conversation;
   /** All chats, to forward to. */
   conversations: Conversation[];
@@ -31,7 +32,12 @@ export function MessagePane({ conversation, conversations, messages, hasMore, us
   /** Id of the person who is typing. */
   typing?: string;
   connected: boolean;
+  /** False during another call. */
+  canCall: boolean;
+  /** A call in this group that the user can join. */
+  ongoingCall?: OngoingCall;
   onBack: () => void;
+  onCall: (video: boolean) => void;
   /** A message was edited, deleted for everyone or got a reaction. */
   onChanged: (message: Message) => void;
   /** A message was deleted for this user only. */
@@ -152,7 +158,7 @@ export function MessagePane({ conversation, conversations, messages, hasMore, us
 
   return (
     <section aria-label={`Chat with ${name}`} className="flex h-full flex-col">
-      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+      <header className="flex items-center gap-2 border-b border-slate-200 px-2 py-3 sm:gap-3 sm:px-4">
         <span className="md:hidden"><IconButton icon={ArrowLeft} label="Back to chats" onClick={onBack} /></span>
         <Avatar icon={group ? Users : undefined} name={name} online={online} />
         <div className="min-w-0 flex-1">
@@ -163,12 +169,28 @@ export function MessagePane({ conversation, conversations, messages, hasMore, us
                 : online ? 'Online' : lastSeenText(peer.lastSeenAt)}
           </p>
         </div>
+        <div className="flex">
+        {canWrite && (
+          <>
+            <IconButton disabled={!canCall} icon={Phone} label="Voice call" onClick={() => onCall(false)} />
+            <IconButton disabled={!canCall} icon={Video} label="Video call" onClick={() => onCall(true)} />
+          </>
+        )}
         <IconButton aria-pressed={searching} icon={Search} label="Search in chat" onClick={() => setSearching(!searching)} />
         <IconButton disabled={busy} icon={conversation.pinned ? PinOff : Pin} label={conversation.pinned ? 'Unpin chat' : 'Pin chat'} onClick={() => setting({ pinned: !conversation.pinned })} />
         <IconButton disabled={busy} icon={conversation.archived ? ArchiveRestore : Archive} label={conversation.archived ? 'Unarchive chat' : 'Archive chat'} onClick={() => setting({ archived: !conversation.archived })} />
         {group && <IconButton icon={Info} label="Group info" onClick={onShowGroup} />}
+        </div>
       </header>
       {!connected && <p className="flex items-center justify-center gap-2 bg-amber-50 px-4 py-2 text-xs text-amber-800" role="status"><WifiOff className="size-4" />Reconnecting…</p>}
+
+      {ongoingCall && (
+        <div className="flex items-center gap-3 bg-emerald-50 px-4 py-2 text-sm text-emerald-900" role="status">
+          {ongoingCall.video ? <Video className="size-4" /> : <Phone className="size-4" />}
+          <span className="min-w-0 flex-1 truncate">Group {ongoingCall.video ? 'video' : 'voice'} call · {ongoingCall.count} {ongoingCall.count === 1 ? 'person' : 'people'}</span>
+          <Button disabled={!canCall} onClick={() => onCall(ongoingCall.video)}>Join</Button>
+        </div>
+      )}
 
       {searching && <MessageSearch conversationId={conversation.id} onClose={() => setSearching(false)} onSelect={showMessage} userId={userId} />}
 

@@ -8,10 +8,10 @@ import { notify } from '../helpers/toast-mock';
 vi.mock('../../../contexts/AuthContext', () => import('../helpers/auth-mock'));
 vi.mock('../../../contexts/ToastContext', () => import('../helpers/toast-mock'));
 
-const handlers = { onBack: vi.fn(), onChanged: vi.fn(), onHidden: vi.fn(), onLoadUntil: vi.fn(), onLoadOlder: vi.fn(), onRetry: vi.fn(), onSend: vi.fn(), onSendFiles: vi.fn(), onShowGroup: vi.fn(), onTyping: vi.fn() };
+const handlers = { onBack: vi.fn(), onCall: vi.fn(), onChanged: vi.fn(), onHidden: vi.fn(), onLoadUntil: vi.fn(), onLoadOlder: vi.fn(), onRetry: vi.fn(), onSend: vi.fn(), onSendFiles: vi.fn(), onShowGroup: vi.fn(), onTyping: vi.fn() };
 type Props = React.ComponentProps<typeof MessagePane>;
 const pane = (props: Partial<Props> = {}) => (
-  <MessagePane connected conversation={conversation()} conversations={[conversation(), groupConversation()]} hasMore={false} messages={[]} online={false} userId="me" {...handlers} {...props} />
+  <MessagePane canCall connected conversation={conversation()} conversations={[conversation(), groupConversation()]} hasMore={false} messages={[]} online={false} userId="me" {...handlers} {...props} />
 );
 const input = () => screen.getByLabelText('Message');
 const type = (value: string) => fireEvent.change(input(), { target: { value } });
@@ -532,4 +532,28 @@ describe('voice messages', () => {
     expect(notify).toHaveBeenCalledWith('error', 'Allow the microphone in your browser to record a voice message.');
     expect(input()).toBeInTheDocument();
   });
+});
+
+test('people and groups can be called, an unavailable person cannot', () => {
+  const { rerender } = render(pane());
+  fireEvent.click(screen.getByRole('button', { name: 'Voice call' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Video call' }));
+  expect(handlers.onCall.mock.calls).toEqual([[false], [true]]);
+  rerender(pane({ canCall: false }));
+  expect(screen.getByRole('button', { name: 'Voice call' })).toBeDisabled();
+  rerender(pane({ conversation: groupConversation() }));
+  expect(screen.getByRole('button', { name: 'Voice call' })).toBeEnabled();
+  rerender(pane({ conversation: conversation({ peer: { ...peer, available: false } }) }));
+  expect(screen.queryByRole('button', { name: 'Voice call' })).toBeNull();
+});
+
+test('an ongoing group call can be joined', () => {
+  const { rerender } = render(pane({ conversation: groupConversation(), ongoingCall: { video: true, count: 3 } }));
+  expect(screen.getByText('Group video call · 3 people')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Join' }));
+  expect(handlers.onCall).toHaveBeenCalledWith(true);
+  rerender(pane({ conversation: groupConversation(), ongoingCall: { video: false, count: 1 } }));
+  expect(screen.getByText('Group voice call · 1 person')).toBeInTheDocument();
+  rerender(pane({ conversation: groupConversation() }));
+  expect(screen.queryByRole('button', { name: 'Join' })).toBeNull();
 });

@@ -31,8 +31,10 @@ export const sessionCookie = {
 } as const;
 
 export const sessionRefreshLock = 'session-refresh';
+/** Tells the other tabs of this browser about a sign-out. */
+export const signOutChannel = 'sign-out';
 
-export const socketNamespaces = { chat: '/chat', session: '/session' } as const;
+export const socketNamespaces = { chat: '/chat', calls: '/calls', session: '/session' } as const;
 
 /** Names agreed with the API. Events of Socket.IO itself, such as "connect", are not listed. */
 export const socketEvents = {
@@ -48,6 +50,15 @@ export const socketEvents = {
   conversationRead: 'conversation:read',
   conversationReceipt: 'conversation:receipt',
   conversationUpdated: 'conversation:updated',
+  callStart: 'call:start',
+  callIncoming: 'call:incoming',
+  callAccept: 'call:accept',
+  callJoined: 'call:joined',
+  callLeft: 'call:left',
+  callOngoing: 'call:ongoing',
+  callSignal: 'call:signal',
+  callEnd: 'call:end',
+  callEnded: 'call:ended',
 } as const;
 
 export const errorCodes = {

@@ -9,16 +9,18 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { ApiError, errorMessage } from '../../services/api-error';
 import { createUuid } from '../../utils/format';
+import { useCalls } from '../calls/CallProvider';
 import { EmptyState } from '../ui';
 import { ConversationList } from './ConversationList';
 import { CreateGroupDialog, GroupInfoDialog } from './GroupDialogs';
 import { MessagePane } from './MessagePane';
-import { applyLastSeen, applyMessageUpdate, applyReceipt, mergeConversations, mergeMessages, quoteOf, withMember } from './functions';
+import { applyLastSeen, applyMessageUpdate, applyReceipt, conversationName, mergeConversations, mergeMessages, quoteOf, withMember } from './functions';
 import type { Contact, Conversation, Message, Receipt, SocketReply } from './types';
 
 export function ChatModule() {
   const { user, request, openSocket } = useAuth();
   const notify = useToast();
+  const { inCall, ongoing, startCall } = useCalls();
   const userId = user?.id ?? '';
 
   const [conversations, setConversations] = useState<Conversation[] | null>(null);
@@ -242,6 +244,7 @@ export function ChatModule() {
       <div className={`min-w-0 flex-1 md:block ${active ? '' : 'hidden'}`}>
         {active ? (
           <MessagePane
+            canCall={connected && !inCall}
             connected={connected}
             conversation={active}
             conversations={conversations ?? []}
@@ -249,6 +252,7 @@ export function ChatModule() {
             key={active.id}
             messages={activeHistory?.messages ?? null}
             onBack={() => setActiveId(null)}
+            onCall={(video) => startCall({ conversationId: active.id, name: conversationName(active), isGroup: active.group !== null, video: ongoing.get(active.id)?.video ?? video })}
             onChanged={changeMessage}
             onHidden={(messageId) => setHistory((current) => current && { ...current, messages: current.messages.filter((message) => message.id !== messageId) })}
             onLoadOlder={loadOlder}
@@ -258,6 +262,7 @@ export function ChatModule() {
             onSendFiles={(files, replyTo) => sendFiles(active.id, files, replyTo)}
             onShowGroup={() => setDialog('group-info')}
             onTyping={(isTyping) => { if (connected) socketRef.current?.emit(socketEvents.typing, { conversationId: active.id, isTyping }); }}
+            ongoingCall={inCall ? undefined : ongoing.get(active.id)}
             online={active.peer ? online.has(active.peer.id) : false}
             typing={typing.get(active.id)}
             userId={userId}
