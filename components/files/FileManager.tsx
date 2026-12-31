@@ -13,11 +13,12 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useToast } from '../../contexts/ToastContext';
 import { errorMessage } from '../../services/api-error';
 import { formatBytes, formatDate } from '../../utils/format';
+import { saveBlob } from '../../utils/save-blob';
 import { Button, ConfirmDialog, EmptyState, IconButton, inputClass, SkeletonRows } from '../ui';
 import { FilePreview } from './FilePreview';
 import { MoveDialog } from './MoveDialog';
 import { NameDialog } from './NameDialog';
-import { folderHref, itemLocation, itemName, itemPath, itemType, listItems, moveChange, rootFolderName, saveBlob } from './functions';
+import { folderHref, itemLocation, itemName, itemPath, itemType, listItems, moveChange, rootFolderName } from './functions';
 import type { Item, Listing, StoredFile } from './types';
 
 type Dialog = { type: 'new-folder' } | { type: 'rename' | 'move' | 'delete'; item: Item } | { type: 'preview'; file: StoredFile };
@@ -60,6 +61,10 @@ export function FileManager() {
     if (files.length === 0 || upload) return;
     let uploaded = 0;
     for (const [index, file] of files.entries()) {
+      if (file.size > limits.uploadMegabytes * 1024 * 1024) {
+        notify('error', `${file.name}: files can be at most ${limits.uploadMegabytes} MB.`);
+        continue;
+      }
       setUpload({ done: index, total: files.length });
       const data = new FormData();
       data.append('file', file);

@@ -2,15 +2,15 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { ConversationList } from '../../../components/chat/ConversationList';
 import { answer, auth, resetAuth } from '../helpers/auth-mock';
-import { conversation, deferred, message } from '../helpers/fixtures';
+import { conversation, deferred, groupConversation, message } from '../helpers/fixtures';
 
 vi.mock('../../../contexts/AuthContext', () => import('../helpers/auth-mock'));
 
 const contact = (name: string) => ({ id: name, displayName: name, email: `${name}@example.test` });
-const handlers = { onSelect: vi.fn(), onOpenContact: vi.fn(), onRetry: vi.fn() };
+const handlers = { onSelect: vi.fn(), onOpenContact: vi.fn(), onNewGroup: vi.fn(), onRetry: vi.fn() };
 type Props = React.ComponentProps<typeof ConversationList>;
 const show = (props: Partial<Props> = {}) => render(
-  <ConversationList activeId={null} conversations={[conversation()]} error="" online={new Set()} typing={new Set()} userId="me" {...handlers} {...props} />,
+  <ConversationList activeId={null} conversations={[conversation()]} error="" online={new Set()} typing={new Map()} userId="me" {...handlers} {...props} />,
 );
 const search = (value: string) => fireEvent.change(screen.getByLabelText('Search people'), { target: { value } });
 const wait = (ms = 200) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
@@ -37,7 +37,7 @@ describe('conversations', () => {
   });
 
   test('conflict: typing takes the place of the last message', () => {
-    show({ typing: new Set(['c1']) });
+    show({ typing: new Map([['c1', 'peer']]) });
     expect(screen.getByText('typing…')).toBeInTheDocument();
     expect(screen.queryByText('Hello')).toBeNull();
   });
@@ -50,7 +50,7 @@ describe('conversations', () => {
   test('show loading, then an error that can be retried', () => {
     const { rerender } = show({ conversations: null });
     expect(screen.getByRole('status', { name: 'Loading' })).toBeInTheDocument();
-    rerender(<ConversationList activeId={null} conversations={null} error="Offline" online={new Set()} typing={new Set()} userId="me" {...handlers} />);
+    rerender(<ConversationList activeId={null} conversations={null} error="Offline" online={new Set()} typing={new Map()} userId="me" {...handlers} />);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(handlers.onRetry).toHaveBeenCalledTimes(1);
   });
@@ -109,4 +109,34 @@ describe('people', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back to chats' }));
     expect(screen.getByText('Pat Peer')).toBeInTheDocument();
   });
+});
+
+describe('groups', () => {
+  test('can be shown on their own', () => {
+    show({ conversations: [conversation(), groupConversation()], typing: new Map([['g1', 'quinn']]) });
+    expect(screen.getByText('Quinn is typing…')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
+    expect(screen.queryByText('Pat Peer')).toBeNull();
+    expect(screen.getByText('Team')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    expect(screen.getByText('Pat Peer')).toBeInTheDocument();
+  });
+
+  test('can be created from the header and from the empty section', () => {
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Groups' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create a group' }));
+    expect(handlers.onNewGroup).toHaveBeenCalledTimes(2);
+  });
+});
+
+test('pinned chats come first, and archived ones have their own section', () => {
+  const team = groupConversation({ pinned: true });
+  show({ conversations: [conversation(), team, conversation({ id: 'c9', archived: true, peer: { id: 'old', displayName: 'Old Friend', email: '', available: true } })] });
+  expect(screen.getAllByRole('listitem').map((row) => row.textContent)).toEqual([expect.stringContaining('Team'), expect.stringContaining('Pat Peer')]);
+  expect(screen.getByRole('img', { name: 'Pinned' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Archived' }));
+  expect(screen.getAllByRole('listitem')).toHaveLength(1);
+  expect(screen.getByText('Old Friend')).toBeInTheDocument();
 });

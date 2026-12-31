@@ -78,6 +78,15 @@ describe('session', () => {
     expect(sockets[0].disconnect).toHaveBeenCalled();
   });
 
+  test('logout also signs out the other tabs and closes their sockets', async () => {
+    http.routes['POST /api/auth/logout'] = () => ({ status: 204 });
+    const [first, second] = [await start(), await start()];
+    await act(() => first.result.current.logout());
+    await waitFor(() => expect(second.result.current.user).toBeNull());
+    expect(sockets).toHaveLength(2);
+    sockets.forEach((socket) => expect(socket.disconnect).toHaveBeenCalled());
+  });
+
   test('a failed logout keeps the user signed in', async () => {
     http.routes['POST /api/auth/logout'] = () => failure(500, 'INTERNAL');
     const { result } = await start();

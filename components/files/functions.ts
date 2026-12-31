@@ -1,12 +1,15 @@
 import { apiRoutes } from '../../constants/api-routes';
-import { limits, pageRoutes, timing } from '../../constants/app';
+import { limits, pageRoutes } from '../../constants/app';
 import type { Destination, FolderNode, Item, Listing, Preview, StoredFile } from './types';
 
 export const rootFolderName = 'All files';
 
 export const itemName = (item: Item): string => (item.kind === 'folder' ? item.folder.name : item.file.name);
 export const itemPath = (item: Item): string => (item.kind === 'folder' ? apiRoutes.files.folder(item.folder.id) : apiRoutes.files.file(item.file.id));
-export const itemType = (item: Item): string => (item.kind === 'folder' ? 'Folder' : item.file.name.split('.').at(-1)!.toUpperCase());
+export function itemType(item: Item): string {
+  if (item.kind === 'folder') return 'Folder';
+  return /\.([^.]+)$/.exec(item.file.name)?.[1].toUpperCase() ?? 'File';
+}
 
 export function itemLocation(item: Item, breadcrumbs: Listing['breadcrumbs']): string {
   if (item.kind === 'file') return item.file.folder?.name ?? rootFolderName;
@@ -31,16 +34,6 @@ export function listDestinations(folders: FolderNode[], movingId: string | null)
     .filter((folder) => folder.id !== movingId)
     .flatMap((folder) => [{ id: folder.id, name: folder.name, depth }, ...visit(folder.id, depth + 1)]);
   return [{ id: null, name: rootFolderName, depth: 0 }, ...visit(null, 1)];
-}
-
-/** Hands a downloaded file to the browser. */
-export function saveBlob(blob: Blob, name: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), timing.downloadUrlLifetime);
 }
 
 export async function buildPreview(file: StoredFile, blob: Blob): Promise<Preview> {

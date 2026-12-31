@@ -1,4 +1,4 @@
-import type { Conversation, Message } from '../../../components/chat/types';
+import type { Conversation, GroupMember, Message } from '../../../components/chat/types';
 import type { Folder, StoredFile } from '../../../components/files/types';
 import type { AppUser } from '../../../types/auth';
 import { ApiError } from '../../../services/api-error';
@@ -24,12 +24,24 @@ export const message = (overrides: Partial<Message> = {}): Message => ({
   id: 'm1', conversationId: 'c1', senderId: 'peer', clientId: null, body: 'Hello', createdAt: '2026-01-05T10:00:00.000Z', ...overrides,
 });
 
-export const conversation = (overrides: Partial<Conversation> = {}): Conversation => ({
-  id: 'c1',
-  peer: { id: 'peer', displayName: 'Pat Peer', email: 'pat@example.test', available: true },
+export const peer = { id: 'peer', displayName: 'Pat Peer', email: 'pat@example.test', available: true };
+
+export const conversation = (overrides: Partial<Conversation> = {}) => ({
+  id: 'c1', peer, group: null,
   peerDeliveredAt: null, peerReadAt: null, lastMessage: message(), unreadCount: 0, updatedAt: '2026-01-05T10:00:00.000Z',
   ...overrides,
+} as Conversation);
+
+export const groupMember = (id: string, displayName: string, overrides: Partial<GroupMember> = {}): GroupMember => ({
+  id, displayName, email: `${id}@example.test`, available: true, isAdmin: false, lastDeliveredAt: null, lastReadAt: null, ...overrides,
 });
+
+/** Mia (the signed-in user, admin), Pat and Quinn. */
+export const groupConversation = (overrides: Partial<Conversation> = {}) => ({
+  ...conversation(), id: 'g1', peer: null, lastMessage: null,
+  group: { name: 'Team', members: [groupMember('me', 'Mia Member', { isAdmin: true }), groupMember('peer', 'Pat Peer'), groupMember('quinn', 'Quinn')] },
+  ...overrides,
+} as Conversation);
 
 const owner = { id: 'owner', displayName: 'Olive Owner' };
 

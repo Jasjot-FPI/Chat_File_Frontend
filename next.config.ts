@@ -8,6 +8,10 @@ const projectDirectory = dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Uploads pass through this server, which cuts off anything larger. Must exceed limits.uploadMegabytes.
+    proxyClientMaxBodySize: "30mb",
+  },
 
   async rewrites() {
     return [
